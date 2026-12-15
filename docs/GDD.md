@@ -96,8 +96,16 @@
 ## 5. Itemisation
 
 - ✅ Statistiques principales et secondaires, raretés, builds multiples par spé.
-- 🟡 Traduire chaque stat secondaire en effet tactique concret.
-- ❓ Mise à l'échelle de la puissance des champions recrutés selon le contenu.
+- ✅ Stats principales : **Puissance** (unique) + **Endurance**. Le même équipement sert à toutes les spés.
+- ✅ Stats secondaires :
+  - **Critique** : puissance des critiques conditionnels + petite chance hors conditions.
+  - **Hâte** : réduit le coût en temps des actions (rendements décroissants).
+  - **Maîtrise** : amplifie la mécanique signature de la spé (change avec la spé).
+  - **Polyvalence** : + dégâts/soins, − dégâts subis.
+- ✅ **Armure** issue du type de pièce.
+- ✅ **Niveau d'objet** : mesure unique de puissance ; sert à ramener la puissance des recrues au niveau du contenu.
+- ✅ Raretés : Commun / Inhabituel / Rare (stats) · Épique (stats + parfois un effet tactique) · Légendaire (modifie une capacité).
+- ✅ Prototype : 3 emplacements (arme, armure, bijou).
 
 ## 6. Races
 
@@ -117,7 +125,7 @@
 
 1. ✅ Vocabulaire des états communs
 2. ✅ Fiches des 4 spés pilotes
-3. Stats et équipement minimum pour le prototype
+3. ✅ Stats et équipement minimum pour le prototype
 4. Ennemis du prototype (3-4 types + 1 mini-boss)
 5. Choix technique
 6. Prototype : une salle de combat jouable
