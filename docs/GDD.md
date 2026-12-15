@@ -27,16 +27,18 @@
 ## 3. Combat
 
 - ✅ **Initiative individuelle**, frise d'initiative visible.
-- 🟡 Chaque action a un **coût en temps** (action lourde = prochain tour plus tard).
-- 🟡 Vitesse/Hâte avec rendements décroissants et plafond.
-- 🟡 Noyau tactique : **incantations ennemies télégraphiées + interruptions** et **états marqueurs (préparation → conclusion)** entre classes.
-- 🟡 À prototyper : jauge d'**Élan** d'équipe alimentée par les bonnes décisions.
+- ✅ Chaque action a un **coût en temps** (action lourde = prochain tour plus tard).
+- ✅ Vitesse/Hâte avec rendements décroissants et plafond.
+- ✅ Noyau tactique : **incantations ennemies télégraphiées + interruptions** et **états marqueurs (préparation → conclusion)** entre classes.
+- ✅ À prototyper : jauge d'**Élan** d'équipe alimentée par les bonnes décisions.
 - ✅ Grille **carrée**.
-- 🟡 Flanc par position (bonus si un allié est à l'opposé de la cible), sans orientation.
+- ✅ Flanc par position (bonus si un allié est à l'opposé de la cible), sans orientation.
 - ✅ Économie d'actions : **déplacement + 1 action + 1 réaction** par tour.
 - ✅ Réactions **armées à l'avance** : en fin de tour, le joueur prépare une réaction avec sa condition ; elle se déclenche automatiquement.
 - ✅ Ressources : **temps de recharge** pour tous + **une ressource signature par classe** (une seule ressource, une seule façon de la générer).
 - ✅ Menace : **zone de contrôle** du tank (pénalité si un ennemi au contact frappe ailleurs ou s'éloigne) + **intentions ennemies visibles** (cible affichée, détournable par provocation/interposition).
+- ✅ Hasard : **aucun coup raté** ; **critiques sous conditions tactiques** (cible exposée, flanc, état consommé) ; la stat Critique augmente leur puissance ou ajoute une petite chance hors conditions.
+- ✅ Mort : **à terre 2 tours**, relevable par un allié adjacent (coûte son action), sinon KO ; résurrection en combat limitée.
 - ❓ Ligne de vue, terrain.
 
 ## 4. Classes et spécialisations
@@ -49,7 +51,6 @@
 
 - ✅ Statistiques principales et secondaires, raretés, builds multiples par spé.
 - 🟡 Traduire chaque stat secondaire en effet tactique concret.
-- 🟡 Limiter l'aléatoire (critiques) pour préserver la lisibilité.
 - ❓ Mise à l'échelle de la puissance des champions recrutés selon le contenu.
 
 ## 6. Races
@@ -59,6 +60,7 @@
 ## 7. Contenu
 
 - ✅ Fin de jeu : **raids** et **donjons Mythique+** (difficulté croissante, affixes).
+- ✅ Mythique+ : le chrono devient une **limite de tours** sur tout le donjon ; une mort coûte des tours.
 - ❓ Campagne / progression avant la fin de jeu.
 
 ## 8. Direction artistique
