@@ -39,12 +39,18 @@
 - ✅ Menace : **zone de contrôle** du tank (pénalité si un ennemi au contact frappe ailleurs ou s'éloigne) + **intentions ennemies visibles** (cible affichée, détournable par provocation/interposition).
 - ✅ Hasard : **aucun coup raté** ; **critiques sous conditions tactiques** (cible exposée, flanc, état consommé) ; la stat Critique augmente leur puissance ou ajoute une petite chance hors conditions.
 - ✅ Mort : **à terre 2 tours**, relevable par un allié adjacent (coûte son action), sinon KO ; résurrection en combat limitée.
-- ❓ Ligne de vue, terrain.
+- ✅ Terrain v1 **minimal** : obstacles (bloquent déplacement et ligne de vue) + zones dangereuses. Couvert en réserve ; pas de hauteur.
 
 ## 4. Classes et spécialisations
 
 - ✅ Archétypes de rôles tank / soigneur / DPS, spés à forte identité.
-- 🟡 Démarrer avec un noyau de **4 à 6 spés** profondes avant d'élargir.
+- ✅ Démarrer avec un noyau de spés profondes avant d'élargir.
+- ✅ **Spés pilotes du prototype** :
+  - Tank — **Guerrier Protection** (rage générée en encaissant) : zone de contrôle, interposition, provocation.
+  - Soigneur — **Prêtre de prévention** (mana) : boucliers, soins anticipés, réaction d'urgence.
+  - DPS mêlée — **Voleur** (énergie + points de combo) : flanc, états, critiques sous condition.
+  - DPS distance — **Mage Givre** (mana, incantations) : coût en temps, contrôle, Gel → Éclat.
+- ✅ Nommage : noms génériques de fantasy conservés (guerrier, mage, prêtre, voleur, chasseur, paladin, druide, chaman) ; les classes à identité propre à une licence seront **réinventées** (nom et concept).
 - ❓ Liste des classes, ressource signature de chacune, personnalisation (talents).
 
 ## 5. Itemisation
