@@ -141,6 +141,7 @@
 ## 8. Direction artistique
 
 - ✅ Pixel art cohérent, lisibilité tactique prioritaire, effets valorisant les combos.
+- ✅ Contrainte : pas de production d'animations côté équipe ; l'approche visuelle doit maximiser le rendu avec des moyens limités.
 
 ## 9. Feuille de route
 
@@ -152,6 +153,8 @@
 6. Prototype : une salle de combat jouable
 
 ## 10. Technique
+
+- ✅ Code du jeu dans un **nouveau dépôt privé dédié**.
 
 - 🟡 Moteur de combat **déterministe** (hasard à graine), séparé du rendu : rejouabilité, tests d'équilibrage automatisés, vérification éventuelle par serveur.
 - 🟡 Backend léger pour partager les champions (le risque de triche entre amis est faible).
