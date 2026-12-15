@@ -34,14 +34,16 @@
 - ✅ Grille **carrée**.
 - 🟡 Flanc par position (bonus si un allié est à l'opposé de la cible), sans orientation.
 - ✅ Économie d'actions : **déplacement + 1 action + 1 réaction** par tour.
-- ❓ Fonctionnement des réactions, ressources par classe, ligne de vue, terrain.
-- ❓ Système de menace / IA ennemie.
+- ✅ Réactions **armées à l'avance** : en fin de tour, le joueur prépare une réaction avec sa condition ; elle se déclenche automatiquement.
+- ✅ Ressources : **temps de recharge** pour tous + **une ressource signature par classe** (une seule ressource, une seule façon de la générer).
+- ✅ Menace : **zone de contrôle** du tank (pénalité si un ennemi au contact frappe ailleurs ou s'éloigne) + **intentions ennemies visibles** (cible affichée, détournable par provocation/interposition).
+- ❓ Ligne de vue, terrain.
 
 ## 4. Classes et spécialisations
 
 - ✅ Archétypes de rôles tank / soigneur / DPS, spés à forte identité.
 - 🟡 Démarrer avec un noyau de **4 à 6 spés** profondes avant d'élargir.
-- ❓ Liste des classes, ressources, personnalisation (talents).
+- ❓ Liste des classes, ressource signature de chacune, personnalisation (talents).
 
 ## 5. Itemisation
 
