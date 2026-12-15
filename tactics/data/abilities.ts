@@ -1,0 +1,69 @@
+import type { AbilityDef, ReactionDef } from '../engine/types';
+
+// Coefficients numériques des capacités (multiplicateurs de la Puissance).
+export const K = {
+  heurt: 0.8, brise: 1.0, sanctionZoC: 0.6,
+  egide: 1.0, sentenceDmg: 0.7, sentenceHeal: 0.7, grace: 2.0, sanctuaireReduc: 0.4,
+  frappe: 0.9, entaille: 0.4, saignementParCumul: 0.15, executionParPC: 0.45, executionParSaignement: 0.35,
+  trait: 0.8, onde: 0.3, eclat: 0.9, eclatEclats: 0.5, tempete: 0.7, greleTick: 0.2,
+  coupSec: 0.3, soinUrgence: 1.2, egideReflexe: 0.8, carapace: 0.8,
+  reviveHp: 0.3,
+  // ennemis
+  coup: 1.0, coupLourd: 1.8, dague: 1.1, bouleDeFeu: 1.4, feuAuSol: 25, soinSombre: 1.2, voile: 0.8, traitCendre: 0.6,
+  balayage: 1.6, embrasement: 1.0, frappeBoss: 1.3, eruption: 1.8,
+};
+
+export const ABILITIES: Record<string, AbilityDef> = {
+  // — Guerrier Protection —
+  heurt: { id: 'heurt', name: 'Heurt de bouclier', desc: 'Dégâts et Affaibli (2 tours).', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'shield' },
+  defi: { id: 'defi', name: 'Défi', desc: "Provoque l'ennemi (2 tours) : il doit vous cibler.", tier: 'R', cd: 2, range: 3, target: 'enemy', icon: 'shout' },
+  brise: { id: 'brise', name: 'Brise-armure', desc: 'Dégâts et Exposé (2 tours).', tier: 'N', cost: 2, range: 1, target: 'enemy', melee: true, icon: 'crack' },
+  bond: { id: 'bond', name: 'Bond protecteur', desc: "Saute auprès d'un allié et le garde : vous prenez ses coups jusqu'à votre prochain tour.", tier: 'R', cd: 3, range: 4, target: 'ally', los: false, icon: 'leap' },
+  rempart: { id: 'rempart', name: 'Rempart', desc: '−50 % de dégâts subis et zone de contrôle de rayon 2 jusqu’à la fin de votre prochain tour.', tier: 'L', cost: 3, range: 0, target: 'self', icon: 'wall' },
+  // — Prêtre de prévention —
+  egide: { id: 'egide', name: 'Égide', desc: 'Bouclier sur un allié (3 tours). Brisé : vous récupérez 8 Mana.', tier: 'N', cost: 15, range: 4, target: 'allyOrSelf', icon: 'aegis' },
+  sentence: { id: 'sentence', name: 'Sentence', desc: "Dégâts ; soigne l'allié le plus blessé à 4 cases ou moins.", tier: 'N', cost: 0, range: 4, target: 'enemy', icon: 'sun' },
+  grace: { id: 'grace', name: 'Grâce différée', desc: 'Gros soin au début du prochain tour de l’allié.', tier: 'L', cost: 20, range: 4, target: 'allyOrSelf', icon: 'grace' },
+  fletrissure: { id: 'fletrissure', name: 'Flétrissure', desc: 'Affaibli (2 tours) : la cible inflige −30 % de dégâts.', tier: 'N', cost: 8, range: 4, target: 'enemy', icon: 'wither' },
+  sanctuaire: { id: 'sanctuaire', name: 'Sanctuaire', desc: 'Zone 3×3 : alliés −40 % de dégâts subis (2 tours).', tier: 'L', cost: 25, cd: 4, range: 4, target: 'cell', area: 'square3', icon: 'sanctum' },
+  // — Voleur —
+  frappe: { id: 'frappe', name: 'Frappe vicieuse', desc: 'Dégâts, +1 point de combo (+2 de flanc).', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'dagger' },
+  entaille: { id: 'entaille', name: 'Entaille', desc: 'Saignement (cumul ×3), +1 point de combo (+2 de flanc).', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'bleed' },
+  execution: { id: 'execution', name: 'Exécution', desc: 'Consomme les points de combo et les Saignements : gros dégâts.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'execute' },
+  ruse: { id: 'ruse', name: 'Ruse', desc: 'Exposé (2 tours) : le prochain coup subi est critique.', tier: 'R', cd: 2, range: 1, target: 'enemy', melee: true, icon: 'eye' },
+  glissement: { id: 'glissement', name: 'Glissement', desc: 'Téléportation au flanc de la cible (à l’opposé d’un allié).', tier: 'R', cd: 3, range: 4, target: 'enemy', los: false, icon: 'shadow' },
+  // — Mage Givre —
+  trait: { id: 'trait', name: 'Trait de givre', desc: 'Dégâts et Ralenti. Sur une cible ralentie : Gelé.', tier: 'N', range: 6, target: 'enemy', icon: 'frostbolt' },
+  onde: { id: 'onde', name: 'Onde glaciale', desc: 'Dégâts et Ralenti aux ennemis adjacents.', tier: 'N', cd: 3, range: 0, target: 'self', area: 'adjacentSelf', icon: 'nova' },
+  eclat: { id: 'eclat', name: 'Éclat de glace', desc: 'Dégâts. Consomme Gelé : critique et éclats autour.', tier: 'N', cost: 2, range: 6, target: 'enemy', icon: 'shard' },
+  tempete: { id: 'tempete', name: 'Tempête de grêle', desc: 'Incantation 1 tour. Zone 3×3 : dégâts, Ralenti, grêle 2 tours.', tier: 'L', cost: 3, range: 6, target: 'cell', area: 'square3', cast: 1, icon: 'storm' },
+  transfert: { id: 'transfert', name: 'Transfert', desc: 'Téléportation (3 cases). Remet la Concentration à 0.', tier: 'R', cd: 3, range: 3, target: 'emptyCell', los: false, icon: 'blink' },
+  // — Commun —
+  relever: { id: 'relever', name: 'Relever', desc: 'Relève un allié à terre adjacent (30 % PV).', tier: 'N', range: 1, target: 'downedAlly', icon: 'hand' },
+
+  // — Ennemis —
+  coup: { id: 'coup', name: 'Coup', desc: 'Attaque au corps à corps.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'sword' },
+  coupLourd: { id: 'coupLourd', name: 'Coup lourd', desc: 'Attaque annoncée très puissante.', tier: 'N', range: 1, target: 'enemy', melee: true, telegraphed: true, icon: 'heavy' },
+  dague: { id: 'dague', name: 'Dague', desc: 'Frappe la cible la plus fragile.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'dagger' },
+  bouleDeFeu: { id: 'bouleDeFeu', name: 'Boule de feu', desc: 'Incantation 1 tour. Suit sa cible : zone en croix autour d’elle, laisse du feu au sol. À interrompre !', tier: 'N', range: 6, target: 'enemy', area: 'cross', cast: 1, telegraphed: true, homing: true, icon: 'fire' },
+  soinSombre: { id: 'soinSombre', name: 'Soin des cendres', desc: 'Incantation 1 tour. Soigne un allié.', tier: 'N', range: 5, target: 'ally', cast: 1, icon: 'heal' },
+  voile: { id: 'voile', name: 'Voile de cendres', desc: 'Bouclier sur un allié.', tier: 'N', range: 5, target: 'ally', icon: 'aegis' },
+  traitCendre: { id: 'traitCendre', name: 'Trait de cendre', desc: 'Attaque à distance.', tier: 'N', range: 5, target: 'enemy', icon: 'fire' },
+  balayage: { id: 'balayage', name: 'Balayage', desc: 'Incantation 1 tour. Cône frontal dévastateur.', tier: 'N', range: 1, target: 'enemy', area: 'cone', cast: 1, telegraphed: true, icon: 'heavy' },
+  embrasement: { id: 'embrasement', name: 'Embrasement', desc: 'Les cases marquées s’enflamment au tour suivant.', tier: 'N', range: 99, target: 'enemy', area: 'cells', cast: 1, telegraphed: true, icon: 'fire' },
+  frappeBoss: { id: 'frappeBoss', name: 'Frappe des cendres', desc: 'Attaque au corps à corps.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'sword' },
+  eruption: { id: 'eruption', name: 'Éruption', desc: 'Incantation 2 tours. Frappe toute la salle. Seule une Rupture complète l’annule.', tier: 'N', range: 99, target: 'self', area: 'room', cast: 2, telegraphed: true, icon: 'eruption' },
+};
+
+export const REACTIONS: Record<string, ReactionDef> = {
+  interposition: { id: 'interposition', name: 'Interposition', desc: 'Prend à sa place le prochain coup visant un allié adjacent.', trigger: 'allyAttacked', range: 1, icon: 'shield' },
+  heurtInterruptif: { id: 'heurtInterruptif', name: 'Heurt interruptif', desc: 'Interrompt la prochaine incantation d’un ennemi au contact.', trigger: 'castStart', range: 1, icon: 'interrupt' },
+  soinUrgence: { id: 'soinUrgence', name: "Soin d'urgence", desc: 'Soigne un allié (4 cases) qui passe sous 30 % de PV. 10 Mana.', trigger: 'allyLow', range: 4, cost: 10, icon: 'heal' },
+  egideReflexe: { id: 'egideReflexe', name: 'Égide réflexe', desc: 'Bouclier sur un allié (4 cases) visé par une attaque annoncée. 10 Mana.', trigger: 'allyAttacked', range: 4, cost: 10, icon: 'aegis' },
+  derobade: { id: 'derobade', name: 'Dérobade', desc: 'Esquive la prochaine attaque au corps à corps.', trigger: 'selfAttacked', range: 0, icon: 'dodge' },
+  coupSec: { id: 'coupSec', name: 'Coup sec', desc: 'Interrompt la prochaine incantation d’un ennemi au contact.', trigger: 'castStart', range: 1, icon: 'interrupt' },
+  dissipation: { id: 'dissipation', name: 'Dissipation', desc: 'Interrompt à distance (6 cases). Recharge 4 tours.', trigger: 'castStart', range: 6, cd: 4, icon: 'interrupt' },
+  carapace: { id: 'carapace', name: 'Carapace de glace', desc: 'Bouclier de glace si vous êtes attaqué.', trigger: 'selfAttacked', range: 0, icon: 'ice' },
+};
+
+export const TIME_COST = { R: 60, N: 100, L: 140, wait: 70 } as const;

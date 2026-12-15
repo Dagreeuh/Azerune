@@ -1,0 +1,16 @@
+import type { StatusId } from '../engine/types';
+
+export const STATUS_INFO: Record<StatusId, { name: string; desc: string; color: string; good: boolean }> = {
+  expose: { name: 'Exposé', desc: 'Le prochain coup subi est critique.', color: '#ff5d5d', good: false },
+  ralenti: { name: 'Ralenti', desc: 'Déplacement −2. Ralenti à nouveau : Gelé.', color: '#8fd3ff', good: false },
+  gele: { name: 'Gelé', desc: 'Immobilisé, ne peut pas réagir.', color: '#d6f4ff', good: false },
+  saignement: { name: 'Saignement', desc: 'Dégâts au début de chaque tour (cumul ×3).', color: '#c2263b', good: false },
+  provoque: { name: 'Provoqué', desc: 'Doit cibler celui qui l’a provoqué.', color: '#ffb347', good: false },
+  affaibli: { name: 'Affaibli', desc: 'Inflige −30 % de dégâts.', color: '#a78bfa', good: false },
+  protege: { name: 'Protégé', desc: 'Un bouclier absorbe les dégâts.', color: '#ffe680', good: true },
+  rempart: { name: 'Rempart', desc: '−50 % de dégâts subis, zone de contrôle élargie.', color: '#9ad0ff', good: true },
+  garde: { name: 'Gardé', desc: 'Le Guerrier prend les coups à sa place.', color: '#9ad0ff', good: true },
+  grace: { name: 'Grâce différée', desc: 'Sera soigné au début de son prochain tour.', color: '#fff2b3', good: true },
+  vulnerable: { name: 'Vulnérable', desc: '+50 % de dégâts subis (Rupture).', color: '#ff3df0', good: false },
+  enrage: { name: 'Rage', desc: '+50 % de dégâts infligés.', color: '#ff2a00', good: true },
+};

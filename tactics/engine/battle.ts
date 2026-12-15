@@ -1,0 +1,809 @@
+import { ABILITIES, K, REACTIONS, TIME_COST } from '../data/abilities';
+import { TEMPLATES } from '../data/units';
+import { STATUS_INFO } from '../data/statuses';
+import { planIntent, runAI } from './ai';
+import { DIRS, areaCells, dist, eq, hasLos, idx, inBounds, isBlocked, opposite, reachable, unitAt } from './grid';
+import type {
+  AbilityDef, BattleEvent, BattleState, EncounterDef, Pos, PreviewEntry, StatusId, Tier, Unit, Zone,
+} from './types';
+
+const TIER_RANK: Record<Tier, number> = { R: 0, N: 1, L: 2 };
+const INTERRUPTS = ['heurtInterruptif', 'coupSec', 'dissipation'];
+export const hasteFactor = (h: number) => 100 / (100 + (100 * h) / (h + 100));
+
+export interface Check { ok: boolean; reason?: string }
+
+/**
+ * Moteur de combat déterministe. Toute modification d'état passe par cette classe,
+ * qui produit une liste d'événements que le rendu met en scène.
+ */
+export class Battle {
+  s: BattleState;
+  dry = false;              // mode aperçu : pas de critique aléatoire
+  private ev: BattleEvent[] = [];
+
+  constructor(state: BattleState) { this.s = state; }
+
+  // ───────────────────────── création ─────────────────────────
+  static create(enc: EncounterDef, seed = 1): Battle {
+    const blocked: boolean[] = [];
+    const braziers: Pos[] = [];
+    for (let y = 0; y < enc.height; y++) for (let x = 0; x < enc.width; x++) {
+      const c = enc.map[y][x];
+      blocked.push(c === '#' || c === 'B');
+      if (c === 'B') braziers.push({ x, y });
+    }
+    const s: BattleState = {
+      encounterId: enc.id, width: enc.width, height: enc.height, blocked, braziers,
+      units: [], zones: [], time: 0, currentId: null, momentum: 0, rng: seed >>> 0 || 1,
+      outcome: 'ongoing', turn: 0, seq: 0,
+    };
+    const b = new Battle(s);
+    for (const [kind, pos] of Object.entries(enc.heroes)) b.spawn(kind, pos, kind);
+    const counts: Record<string, number> = {};
+    for (const e of enc.enemies) {
+      counts[e.kind] = (counts[e.kind] ?? 0) + 1;
+      b.spawn(e.kind, e.pos, `${e.kind}-${counts[e.kind]}`);
+    }
+    (b.s as BattleState & { summonPoints?: Pos[] }).summonPoints = enc.summonPoints;
+    return b;
+  }
+
+  spawn(kind: string, pos: Pos, id: string, nextAt?: number): Unit {
+    const t = TEMPLATES[kind];
+    const u: Unit = {
+      id, name: t.name, team: t.team, kind, role: t.role, pos: { ...pos },
+      hp: t.hp, maxHp: t.hp, power: t.power, armor: t.armor, move: t.move,
+      crit: t.crit ?? 0, haste: t.haste ?? 0, mastery: t.mastery ?? 0, versa: t.versa ?? 0, speed: t.speed ?? 1,
+      resource: t.resource ? { kind: t.resource.kind, cur: t.resource.start, max: t.resource.max } : undefined,
+      abilities: [...t.abilities], reactions: [...(t.reactions ?? [])], cooldowns: {}, statuses: [],
+      nextAt: nextAt ?? t.initiative + this.s.units.length * 0.01, armed: null, cast: null,
+      state: 'alive', downedTurns: 0, intent: null,
+      rupture: t.boss ? { cur: 0, max: 100 } : undefined, boss: t.boss, ai: t.ai, aiState: {},
+      moved: false, actions: 0, usedTier: null, momentumUsed: false, sanctioned: false, turnCount: 0,
+    };
+    this.s.units.push(u);
+    return u;
+  }
+
+  // ───────────────────────── utilitaires ─────────────────────────
+  emit(e: BattleEvent) { this.ev.push(e); }
+  private flush(): BattleEvent[] { const e = this.ev; this.ev = []; return e; }
+  rand(): number {
+    let t = (this.s.rng = (this.s.rng + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  unit(id: string | undefined | null): Unit | undefined { return id ? this.s.units.find(u => u.id === id) : undefined; }
+  current(): Unit | undefined { return this.unit(this.s.currentId); }
+  alive(team?: 'hero' | 'enemy'): Unit[] { return this.s.units.filter(u => u.state === 'alive' && (!team || u.team === team)); }
+  status(u: Unit, id: StatusId) { return u.statuses.find(st => st.id === id); }
+  has(u: Unit, id: StatusId) { return u.statuses.some(st => st.id === id); }
+  isHeroTurn(): boolean { const c = this.current(); return !!c && c.team === 'hero' && this.s.outcome === 'ongoing'; }
+
+  effectiveMove(u: Unit): number {
+    if (this.has(u, 'gele')) return 0;
+    if (this.has(u, 'ralenti')) return Math.max(1, u.move - 2);
+    return u.move;
+  }
+
+  zonesAt(p: Pos, kind?: Zone['kind']): Zone[] {
+    return this.s.zones.filter(z => (!kind || z.kind === kind) && z.cells.some(c => eq(c, p)));
+  }
+
+  zocWarrior(e: Unit, at: Pos = e.pos): Unit | undefined {
+    if (e.team !== 'enemy') return undefined;
+    return this.alive('hero').find(h => h.role === 'tank' && dist(h.pos, at) <= (this.has(h, 'rempart') ? 2 : 1));
+  }
+
+  isFlank(src: Unit, tgt: Unit, from: Pos = src.pos): boolean {
+    if (dist(from, tgt.pos) !== 1) return false;
+    const o = unitAt(this.s, opposite(from, tgt.pos));
+    return !!o && o.state === 'alive' && o.team === src.team && o.id !== src.id;
+  }
+
+  // ───────────────────────── déroulement ─────────────────────────
+  start(): BattleEvent[] {
+    for (const e of this.alive('enemy')) planIntent(this, e);
+    this.advance();
+    return this.flush();
+  }
+
+  private pickNext(): Unit | undefined {
+    let best: Unit | undefined;
+    for (const u of this.s.units) {
+      if (u.state === 'dead') continue;
+      if (!best || u.nextAt < best.nextAt - 1e-9 || (Math.abs(u.nextAt - best.nextAt) < 1e-9 && u.team === 'hero' && best.team !== 'hero')) best = u;
+    }
+    return best;
+  }
+
+  /** Enchaîne les tours (IA comprise) jusqu'au prochain tour de héros ou la fin du combat. */
+  private advance() {
+    for (let guard = 0; guard < 400 && this.s.outcome === 'ongoing'; guard++) {
+      const u = this.pickNext();
+      if (!u) return;
+      const playable = this.startTurn(u);
+      if (this.s.outcome !== 'ongoing') return;
+      if (!playable) { this.finishTurn(u); continue; }
+      if (u.team === 'hero') return;
+      runAI(this, u);
+      if (this.s.outcome !== 'ongoing') return;
+      this.finishTurn(u);
+    }
+  }
+
+  private startTurn(u: Unit): boolean {
+    const s = this.s;
+    s.time = u.nextAt; s.currentId = u.id; s.turn++; u.turnCount++;
+    u.moved = false; u.actions = 1; u.usedTier = null; u.momentumUsed = false; u.sanctioned = false; u.armed = null;
+    for (const o of s.units) {
+      const g = o.statuses.find(st => st.id === 'garde' && st.sourceId === u.id);
+      if (g) this.removeStatus(o, 'garde');
+    }
+    for (const k of Object.keys(u.cooldowns)) if (u.cooldowns[k] > 0) u.cooldowns[k]--;
+    this.emit({ t: 'turnStart', unitId: u.id });
+    this.expireZones();
+
+    if (u.state === 'downed') {
+      u.downedTurns--;
+      if (u.downedTurns <= 0) {
+        u.state = 'dead';
+        this.emit({ t: 'death', unitId: u.id });
+        this.checkOutcome();
+      }
+      return false;
+    }
+
+    // dangers au sol
+    for (const z of this.zonesAt(u.pos)) {
+      if (z.kind === 'fire' && u.team === 'hero') this.hit(null, u, 0, { raw: z.value, noCrit: true, kind: 'fire' });
+      if (z.kind === 'grele' && u.team === 'enemy') {
+        this.hit(this.unit(z.ownerId) ?? null, u, 0, { raw: z.value, noCrit: true, kind: 'frost' });
+        if (u.state === 'alive') this.applyChill(this.unit(z.ownerId) ?? null, u);
+      }
+    }
+    const bleed = this.status(u, 'saignement');
+    if (bleed && u.state === 'alive') this.hit(this.unit(bleed.sourceId) ?? null, u, 0, { raw: (bleed.value ?? 0) * (bleed.stacks ?? 1), noCrit: true, kind: 'bleed' });
+    const grace = this.status(u, 'grace');
+    if (grace && u.state === 'alive') {
+      this.removeStatus(u, 'grace');
+      this.heal(this.unit(grace.sourceId) ?? u, u, grace.value ?? 0);
+    }
+    if (u.state !== 'alive' || this.s.outcome !== 'ongoing') return false;
+
+    if (u.boss && u.turnCount >= 18 && !this.has(u, 'enrage')) {
+      this.addStatus(u, 'enrage', 999);
+      this.emit({ t: 'enrage', unitId: u.id });
+    }
+
+    if (u.cast) {
+      u.cast.turnsLeft--;
+      u.actions = 0;
+      u.usedTier = 'N';
+      if (u.cast.turnsLeft <= 0) {
+        const c = u.cast;
+        u.cast = null;
+        this.emit({ t: 'castResolve', unitId: u.id, abilityId: c.abilityId, cells: c.cells });
+        const tgt = this.unit(c.targetId);
+        this.runEffect(u, ABILITIES[c.abilityId], tgt?.pos ?? c.cells[0] ?? u.pos, c.cells, 1);
+      }
+    }
+    return u.state === 'alive';
+  }
+
+  finishTurn(u: Unit) {
+    if (u.state === 'alive' && u.resource?.kind === 'concentration' && !u.moved) this.gainResource(u, 1);
+    for (const st of [...u.statuses]) {
+      if (st.id === 'garde' || st.id === 'grace') continue;
+      st.turns--;
+      if (st.turns <= 0) this.removeStatus(u, st.id);
+    }
+    const base = u.usedTier ? TIME_COST[u.usedTier] : TIME_COST.wait;
+    u.nextAt += Math.round(base * u.speed * hasteFactor(u.haste));
+    if (u.team === 'enemy' && u.state === 'alive') planIntent(this, u);
+  }
+
+  private expireZones() {
+    for (const z of [...this.s.zones]) {
+      if (z.expiresAt <= this.s.time) {
+        this.s.zones = this.s.zones.filter(o => o !== z);
+        this.emit({ t: 'zoneRemove', zoneId: z.id });
+      }
+    }
+  }
+
+  checkOutcome() {
+    if (this.s.outcome !== 'ongoing') return;
+    if (this.alive('enemy').length === 0) this.s.outcome = 'victory';
+    else if (this.alive('hero').length === 0) this.s.outcome = 'defeat';
+    if (this.s.outcome !== 'ongoing') this.emit({ t: 'end', outcome: this.s.outcome });
+  }
+
+  // ───────────────────────── commandes du joueur ─────────────────────────
+  moveTargets(u: Unit) {
+    if (u.moved) return new Map();
+    return reachable(this.s, u, this.effectiveMove(u));
+  }
+
+  move(to: Pos): BattleEvent[] {
+    const u = this.current();
+    if (!u || !this.isHeroTurn() || u.moved) return [];
+    const r = this.moveTargets(u).get(idx(this.s, to));
+    if (!r || eq(to, u.pos)) return [];
+    this.moveUnit(u, r.path);
+    return this.flush();
+  }
+
+  moveUnit(u: Unit, path: Pos[]) {
+    if (path.length < 2) return;
+    u.pos = { ...path[path.length - 1] };
+    u.moved = true;
+    this.emit({ t: 'move', unitId: u.id, path });
+  }
+
+  teleport(u: Unit, to: Pos) {
+    const from = { ...u.pos };
+    u.pos = { ...to };
+    this.emit({ t: 'teleport', unitId: u.id, from, to });
+  }
+
+  canUse(u: Unit, id: string): Check {
+    const d = ABILITIES[id];
+    if (!d) return { ok: false, reason: 'Inconnue' };
+    if (u.actions <= 0) return { ok: false, reason: 'Action déjà utilisée' };
+    if ((u.cooldowns[id] ?? 0) > 0) return { ok: false, reason: `Recharge : ${u.cooldowns[id]} tour(s)` };
+    if (u.team === 'hero' && u.cast) return { ok: false, reason: 'Incantation en cours' };
+    if (d.cost && u.resource && u.resource.cur < d.cost) return { ok: false, reason: 'Ressource insuffisante' };
+    if (id === 'execution' && (u.resource?.cur ?? 0) < 1) return { ok: false, reason: 'Aucun point de combo' };
+    return { ok: true };
+  }
+
+  validTargets(u: Unit, id: string, from: Pos = u.pos): Pos[] {
+    const d = ABILITIES[id];
+    const s = this.s;
+    const needLos = (d.los ?? true) && d.range > 1;
+    const inRange = (p: Pos) => dist(from, p) <= d.range && (!needLos || hasLos(s, from, p));
+    const freeAdj = (p: Pos) => DIRS.some(dir => {
+      const c = { x: p.x + dir.x, y: p.y + dir.y };
+      const o = unitAt(s, c);
+      return !isBlocked(s, c) && (!o || o.id === u.id);
+    });
+    switch (d.target) {
+      case 'self': return [from];
+      case 'enemy': return s.units.filter(o => o.state === 'alive' && o.team !== u.team && inRange(o.pos) && (id !== 'glissement' || freeAdj(o.pos))).map(o => o.pos);
+      case 'ally': return s.units.filter(o => o.state === 'alive' && o.team === u.team && o.id !== u.id && inRange(o.pos) && (id !== 'bond' || freeAdj(o.pos))).map(o => o.pos);
+      case 'allyOrSelf': return s.units.filter(o => o.state === 'alive' && o.team === u.team && (o.id === u.id ? true : inRange(o.pos))).map(o => (o.id === u.id ? from : o.pos));
+      case 'downedAlly': return s.units.filter(o => o.state === 'downed' && o.team === u.team && dist(from, o.pos) <= d.range).map(o => o.pos);
+      case 'cell':
+      case 'emptyCell': {
+        const out: Pos[] = [];
+        for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) {
+          const p = { x, y };
+          if (isBlocked(s, p) || !inRange(p)) continue;
+          if (d.target === 'emptyCell') {
+            const o = unitAt(s, p);
+            if (eq(p, from) || (o && o.id !== u.id)) continue;
+          }
+          out.push(p);
+        }
+        return out;
+      }
+    }
+    return [];
+  }
+
+  isValidTarget(u: Unit, id: string, target: Pos, from: Pos = u.pos): boolean {
+    return this.validTargets(u, id, from).some(p => eq(p, target));
+  }
+
+  /** Cases touchées par la capacité si elle vise `target`. */
+  affectedCells(u: Unit, id: string, target: Pos, from: Pos = u.pos): Pos[] {
+    const d = ABILITIES[id];
+    return areaCells(this.s, d.area, target, from);
+  }
+
+  useAbility(id: string, target: Pos): BattleEvent[] {
+    const u = this.current();
+    if (!u || !this.isHeroTurn()) return [];
+    if (!this.canUse(u, id).ok || !this.isValidTarget(u, id, target)) return [];
+    this.executeAbility(u, ABILITIES[id], target);
+    this.checkOutcome();
+    return this.flush();
+  }
+
+  armReaction(id: string | null): boolean {
+    const u = this.current();
+    if (!u || !this.isHeroTurn()) return false;
+    if (id === null) { u.armed = null; return true; }
+    if (!u.reactions.includes(id) || this.has(u, 'gele')) return false;
+    const r = REACTIONS[id];
+    if ((u.cooldowns[id] ?? 0) > 0) return false;
+    if (r.cost && (u.resource?.cur ?? 0) < r.cost) return false;
+    u.armed = id;
+    return true;
+  }
+
+  useMomentum(): BattleEvent[] {
+    const u = this.current();
+    if (!u || !this.isHeroTurn() || this.s.momentum < 100 || u.momentumUsed) return [];
+    this.s.momentum = 0;
+    u.momentumUsed = true;
+    u.actions += 1;
+    this.emit({ t: 'momentum', value: 0 });
+    this.emit({ t: 'combo', unitId: u.id, label: 'ÉLAN !' });
+    return this.flush();
+  }
+
+  endTurn(): BattleEvent[] {
+    const u = this.current();
+    if (!u || !this.isHeroTurn()) return [];
+    this.finishTurn(u);
+    this.advance();
+    return this.flush();
+  }
+
+  /** Aperçu exact d'une capacité, calculé sur une copie de l'état. */
+  preview(u: Unit, id: string, target: Pos, from: Pos = u.pos): PreviewEntry[] {
+    const copy = new Battle(structuredClone(this.s));
+    copy.dry = true;
+    const cu = copy.unit(u.id)!;
+    cu.pos = { ...from };
+    const d = ABILITIES[id];
+    if (d.cast) {
+      copy.payCost(cu, d);
+      copy.runEffect(cu, d, target, copy.affectedCells(cu, id, target, from), copy.mageMult(cu));
+    } else copy.executeAbility(cu, d, target);
+    const out: PreviewEntry[] = [];
+    for (const e of copy.flush()) {
+      if (e.t === 'damage') out.push({ unitId: e.targetId, kind: 'damage', amount: e.amount + e.absorbed, crit: e.crit });
+      else if (e.t === 'heal') out.push({ unitId: e.targetId, kind: 'heal', amount: e.amount });
+      else if (e.t === 'shield') out.push({ unitId: e.targetId, kind: 'shield', amount: e.amount });
+      else if (e.t === 'statusAdd') out.push({ unitId: e.unitId, kind: 'status', amount: 0, label: STATUS_INFO[e.status].name });
+      else if (e.t === 'combo') out.push({ unitId: e.unitId, kind: 'status', amount: 0, label: e.label });
+    }
+    return out;
+  }
+
+  // ───────────────────────── capacités ─────────────────────────
+  mageMult(u: Unit): number {
+    return u.resource?.kind === 'concentration' ? 1 + u.resource.cur * (0.04 + u.mastery / 1000) : 1;
+  }
+
+  payCost(u: Unit, d: AbilityDef) {
+    if (d.cost && u.resource) { u.resource.cur -= d.cost; this.emit({ t: 'resource', unitId: u.id, cur: u.resource.cur }); }
+    if (d.cd) u.cooldowns[d.id] = d.cd;
+  }
+
+  executeAbility(u: Unit, d: AbilityDef, target: Pos) {
+    const mult = this.mageMult(u);
+    this.payCost(u, d);
+    u.actions--;
+    if (!u.usedTier || TIER_RANK[d.tier] > TIER_RANK[u.usedTier]) u.usedTier = d.tier;
+    const tu = unitAt(this.s, target) ?? this.s.units.find(o => o.state === 'downed' && eq(o.pos, target));
+    this.emit({ t: 'ability', unitId: u.id, abilityId: d.id, target, targetId: tu?.id });
+    if (d.cast) {
+      const cells = d.area === 'cells' ? this.embraseCells() : areaCells(this.s, d.area, target, u.pos);
+      u.cast = { abilityId: d.id, turnsLeft: d.cast, cells, targetId: tu?.id };
+      this.emit({ t: 'castStart', unitId: u.id, abilityId: d.id, cells, turns: d.cast });
+      if (u.team === 'enemy') this.onCastStart(u);
+      return;
+    }
+    this.runEffect(u, d, target, areaCells(this.s, d.area, target, u.pos), mult);
+  }
+
+  embraseCells(): Pos[] {
+    const cells: Pos[] = [];
+    for (const h of this.alive('hero')) {
+      cells.push({ ...h.pos });
+      const side = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }].map(d => ({ x: h.pos.x + d.x, y: h.pos.y + d.y }))
+        .find(p => inBounds(this.s, p) && !isBlocked(this.s, p) && !cells.some(c => eq(c, p)));
+      if (side) cells.push(side);
+    }
+    return cells;
+  }
+
+  runEffect(u: Unit, d: AbilityDef, target: Pos, cells: Pos[], mult: number) {
+    const t = unitAt(this.s, target);
+    const P = u.power;
+    const enemiesIn = (cs: Pos[]) => this.s.units.filter(o => o.state === 'alive' && o.team !== u.team && cs.some(c => eq(c, o.pos)));
+    switch (d.id) {
+      // Guerrier
+      case 'heurt': if (t) { this.hit(u, t, K.heurt, { melee: true }); this.addStatus(t, 'affaibli', 2); } break;
+      case 'defi': if (t) { this.addStatus(t, 'provoque', 2, { sourceId: u.id }); planIntent(this, t); } break;
+      case 'brise': if (t) { this.hit(u, t, K.brise, { melee: true }); this.addStatus(t, 'expose', 2); } break;
+      case 'bond': if (t) {
+        const dest = this.freeAdjacent(t.pos, u.pos);
+        if (dest) this.teleport(u, dest);
+        this.addStatus(t, 'garde', 99, { sourceId: u.id });
+      } break;
+      case 'rempart': this.addStatus(u, 'rempart', 2); break;
+      // Prêtre
+      case 'egide': if (t) this.shield(u, t, K.egide * P * (1 + u.mastery / 100)); break;
+      case 'sentence': if (t) {
+        this.hit(u, t, K.sentenceDmg);
+        const hurt = this.alive(u.team).filter(o => dist(o.pos, u.pos) <= 4 && o.hp < o.maxHp)
+          .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        if (hurt) this.heal(u, hurt, K.sentenceHeal * P);
+      } break;
+      case 'grace': if (t) this.addStatus(t, 'grace', 99, { sourceId: u.id, value: Math.round(K.grace * P) }); break;
+      case 'fletrissure': if (t) this.addStatus(t, 'affaibli', 2); break;
+      case 'sanctuaire': this.addZone('sanctuaire', cells, 200, K.sanctuaireReduc, u); break;
+      // Voleur
+      case 'frappe':
+      case 'entaille': if (t) {
+        const flank = this.isFlank(u, t);
+        this.hit(u, t, d.id === 'frappe' ? K.frappe : K.entaille, { melee: true });
+        if (d.id === 'entaille' && t.state === 'alive') {
+          const b = this.status(t, 'saignement');
+          this.addStatus(t, 'saignement', 3, { sourceId: u.id, value: Math.round(K.saignementParCumul * P), stacks: Math.min(3, (b?.stacks ?? 0) + 1) });
+        }
+        this.gainResource(u, flank ? 2 : 1);
+      } break;
+      case 'execution': if (t) {
+        const cp = u.resource?.cur ?? 0;
+        const bleed = this.status(t, 'saignement')?.stacks ?? 0;
+        if (bleed > 0) { this.removeStatus(t, 'saignement'); this.combo(u, 'Hémorragie !', 15); }
+        if (cp >= 5) this.combo(u, 'Exécution parfaite', 10);
+        const coef = (K.executionParPC * cp + K.executionParSaignement * bleed) * (1 + u.mastery / 100);
+        this.hit(u, t, coef, { melee: true });
+        if (u.resource) { u.resource.cur = 0; this.emit({ t: 'resource', unitId: u.id, cur: 0 }); }
+      } break;
+      case 'ruse': if (t) this.addStatus(t, 'expose', 2); break;
+      case 'glissement': if (t) {
+        const dest = this.flankCell(u, t) ?? this.freeAdjacent(t.pos, u.pos);
+        if (dest) this.teleport(u, dest);
+      } break;
+      // Mage
+      case 'trait': if (t) { this.hit(u, t, K.trait * mult); if (t.state === 'alive') this.applyChill(u, t); } break;
+      case 'onde': for (const e of enemiesIn(cells)) { this.hit(u, e, K.onde * mult); if (e.state === 'alive') this.applyChill(u, e); } break;
+      case 'eclat': if (t) {
+        if (this.has(t, 'gele')) {
+          this.removeStatus(t, 'gele');
+          this.combo(u, 'Éclat !', 15);
+          this.hit(u, t, K.eclat * mult, { forceCrit: true });
+          for (const e of enemiesIn(areaCells(this.s, 'cross', t.pos, t.pos))) if (e.id !== t.id) this.hit(u, e, K.eclatEclats * mult, { noCrit: true });
+        } else this.hit(u, t, K.eclat * mult);
+      } break;
+      case 'tempete':
+        for (const e of enemiesIn(cells)) { this.hit(u, e, K.tempete * mult); if (e.state === 'alive') this.applyChill(u, e); }
+        this.addZone('grele', cells, 200, Math.round(K.greleTick * P), u);
+        break;
+      case 'transfert':
+        this.teleport(u, target);
+        u.moved = true;
+        if (u.resource) { u.resource.cur = 0; this.emit({ t: 'resource', unitId: u.id, cur: 0 }); }
+        break;
+      case 'relever': {
+        const dn = this.s.units.find(o => o.state === 'downed' && eq(o.pos, target));
+        if (dn) {
+          dn.state = 'alive'; dn.downedTurns = 0; dn.hp = Math.round(dn.maxHp * K.reviveHp);
+          this.emit({ t: 'revive', unitId: dn.id, hp: dn.hp });
+        }
+      } break;
+
+      // Ennemis
+      case 'coup': case 'coupLourd': case 'dague': case 'frappeBoss': case 'traitCendre':
+        if (t) this.enemyAttack(u, d, t, K[d.id as 'coup']);
+        break;
+      case 'voile': if (t) this.shield(u, t, K.voile * P); break;
+      case 'soinSombre': if (t && t.state === 'alive') this.heal(u, t, K.soinSombre * P); break;
+      case 'bouleDeFeu': {
+        const center = t && t.state === 'alive' ? t.pos : target;
+        for (const h of this.heroesIn(areaCells(this.s, 'cross', center, center))) this.areaHit(u, h, d, K.bouleDeFeu);
+        this.addZone('fire', [center], 200, K.feuAuSol, u);
+      } break;
+      case 'balayage': for (const h of this.heroesIn(cells)) this.areaHit(u, h, d, K.balayage); break;
+      case 'embrasement':
+        for (const h of this.heroesIn(cells)) this.areaHit(u, h, d, K.embrasement);
+        this.addZone('fire', cells, 200, K.feuAuSol, u);
+        break;
+      case 'eruption': for (const h of this.alive('hero')) this.areaHit(u, h, d, K.eruption); break;
+    }
+  }
+
+  private heroesIn(cells: Pos[]) { return this.alive('hero').filter(h => cells.some(c => eq(c, h.pos))); }
+
+  freeAdjacent(p: Pos, near: Pos): Pos | undefined {
+    return DIRS.map(d => ({ x: p.x + d.x, y: p.y + d.y }))
+      .filter(c => !isBlocked(this.s, c) && !unitAt(this.s, c))
+      .sort((a, b) => dist(a, near) - dist(b, near))[0];
+  }
+
+  /** Case adjacente à la cible, à l'opposé d'un allié déjà au contact. */
+  flankCell(u: Unit, t: Unit): Pos | undefined {
+    for (const a of this.alive(u.team)) {
+      if (a.id === u.id || dist(a.pos, t.pos) !== 1) continue;
+      const c = opposite(a.pos, t.pos);
+      const occ = unitAt(this.s, c);
+      if (!isBlocked(this.s, c) && (!occ || occ.id === u.id)) return c;
+    }
+    return undefined;
+  }
+
+  // ───────────────────────── ennemis : attaques et réactions ─────────────────────────
+  enemyAttack(u: Unit, d: AbilityDef, target: Unit, coef: number) {
+    const w = this.zocWarrior(u);
+    if (w && w.id !== target.id) this.sanction(u, w);
+    if (u.state !== 'alive') return;
+    const final = this.resolveAttack(u, target, d);
+    if (final) this.hit(u, final, coef, { melee: d.melee });
+  }
+
+  areaHit(u: Unit, h: Unit, d: AbilityDef, coef: number) {
+    this.defensiveReactions(h, d);
+    this.hit(u, h, coef, { noCrit: true });
+  }
+
+  sanction(e: Unit, w: Unit) {
+    if (e.sanctioned) return;
+    e.sanctioned = true;
+    this.emit({ t: 'sanction', unitId: w.id, targetId: e.id });
+    this.hit(w, e, K.sanctionZoC * (1 + w.mastery / 100), { noCrit: true, kind: 'sanction' });
+  }
+
+  private resolveAttack(src: Unit, target: Unit, d: AbilityDef): Unit | null {
+    if (target.team !== 'hero') return target;
+    const w = this.alive('hero').find(h => h.armed === 'interposition' && h.id !== target.id && !this.has(h, 'gele') && dist(h.pos, target.pos) <= 1);
+    if (w) {
+      w.armed = null;
+      this.emit({ t: 'reaction', unitId: w.id, reactionId: 'interposition', targetId: target.id });
+      target = w;
+    }
+    if (target.armed === 'derobade' && d.melee) {
+      target.armed = null;
+      this.emit({ t: 'reaction', unitId: target.id, reactionId: 'derobade' });
+      this.emit({ t: 'dodge', unitId: target.id });
+      return null;
+    }
+    this.defensiveReactions(target, d);
+    void src;
+    return target;
+  }
+
+  private defensiveReactions(target: Unit, d: AbilityDef) {
+    if (target.armed === 'carapace') {
+      target.armed = null;
+      this.emit({ t: 'reaction', unitId: target.id, reactionId: 'carapace' });
+      this.shield(target, target, K.carapace * target.power);
+    }
+    if (d.telegraphed) {
+      const p = this.alive('hero').find(h => h.armed === 'egideReflexe' && dist(h.pos, target.pos) <= REACTIONS.egideReflexe.range && (h.resource?.cur ?? 0) >= 10);
+      if (p) {
+        p.armed = null;
+        p.resource!.cur -= 10;
+        this.emit({ t: 'resource', unitId: p.id, cur: p.resource!.cur });
+        this.emit({ t: 'reaction', unitId: p.id, reactionId: 'egideReflexe', targetId: target.id });
+        this.shield(p, target, K.egideReflexe * p.power * (1 + p.mastery / 100));
+      }
+    }
+  }
+
+  private onCastStart(caster: Unit) {
+    for (const h of this.alive('hero')) {
+      if (!h.armed || !INTERRUPTS.includes(h.armed) || this.has(h, 'gele')) continue;
+      const r = REACTIONS[h.armed];
+      if (dist(h.pos, caster.pos) > r.range) continue;
+      if (r.range > 1 && !hasLos(this.s, h.pos, caster.pos)) continue;
+      h.armed = null;
+      if (r.cd) h.cooldowns[r.id] = r.cd;
+      this.emit({ t: 'reaction', unitId: h.id, reactionId: r.id, targetId: caster.id });
+      if (r.id === 'coupSec') this.hit(h, caster, K.coupSec, { noCrit: true });
+      if (caster.state !== 'alive') return;
+      this.interrupt(h, caster);
+      return;
+    }
+  }
+
+  interrupt(src: Unit, caster: Unit) {
+    if (caster.boss) { this.addRupture(src, caster, 40); return; }
+    if (!caster.cast) return;
+    caster.cast = null;
+    caster.nextAt += 40;
+    this.emit({ t: 'interrupt', unitId: src.id, targetId: caster.id });
+    this.emit({ t: 'castCancel', unitId: caster.id });
+    this.combo(src, 'Interruption !', 20);
+  }
+
+  addRupture(src: Unit | null, boss: Unit, amount: number) {
+    if (!boss.rupture || boss.state !== 'alive') return;
+    boss.rupture.cur = Math.min(boss.rupture.max, boss.rupture.cur + amount);
+    this.emit({ t: 'rupture', unitId: boss.id, cur: boss.rupture.cur, max: boss.rupture.max });
+    if (boss.rupture.cur >= boss.rupture.max) {
+      boss.rupture.cur = 0;
+      this.emit({ t: 'ruptureBreak', unitId: boss.id });
+      this.addStatus(boss, 'vulnerable', 1);
+      if (boss.cast) { boss.cast = null; this.emit({ t: 'castCancel', unitId: boss.id }); }
+      if (src) this.combo(src, 'RUPTURE !', 25);
+      this.emit({ t: 'rupture', unitId: boss.id, cur: 0, max: boss.rupture.max });
+      planIntent(this, boss);
+    }
+  }
+
+  applyChill(src: Unit | null, t: Unit) {
+    if (t.boss) { this.addRupture(src, t, 20); return; }
+    if (this.has(t, 'gele')) return;
+    if (this.has(t, 'ralenti')) {
+      this.removeStatus(t, 'ralenti');
+      this.addStatus(t, 'gele', 1);
+      if (src) this.combo(src, 'Gelé !', 10);
+    } else this.addStatus(t, 'ralenti', 2);
+  }
+
+  // ───────────────────────── dégâts, soins, états ─────────────────────────
+  computeDamage(src: Unit | null, tgt: Unit, base: number, crit: boolean): number {
+    let d = base;
+    if (src) {
+      d *= 1 + src.versa / 200;
+      if (this.has(src, 'affaibli')) d *= 0.7;
+      if (this.has(src, 'enrage')) d *= 1.5;
+      if (crit) d *= 1.5 + src.crit / 100;
+    }
+    if (this.has(tgt, 'vulnerable')) d *= 1.5;
+    if (this.has(tgt, 'rempart')) d *= 0.5;
+    if (tgt.team === 'hero' && this.zonesAt(tgt.pos, 'sanctuaire').length) d *= 1 - K.sanctuaireReduc;
+    d *= 1 - tgt.armor;
+    d *= 1 - tgt.versa / 400;
+    return Math.max(1, Math.round(d));
+  }
+
+  hit(src: Unit | null, tgt: Unit, coef: number, o: { melee?: boolean; forceCrit?: boolean; noCrit?: boolean; raw?: number; kind?: string } = {}): number {
+    if (tgt.state !== 'alive') return 0;
+    // Garde : le Guerrier prend le coup
+    const g = this.status(tgt, 'garde');
+    const guard = g && this.unit(g.sourceId);
+    if (guard && guard.state === 'alive' && src && src.team !== tgt.team) {
+      this.emit({ t: 'reaction', unitId: guard.id, reactionId: 'garde', targetId: tgt.id });
+      tgt = guard;
+    }
+    let crit = !!o.forceCrit;
+    if (!crit && !o.noCrit && src) {
+      if (this.has(tgt, 'expose')) {
+        crit = true;
+        this.removeStatus(tgt, 'expose');
+        if (src.team === 'hero') this.combo(src, 'Exposé !', 15);
+      } else if (o.melee && this.isFlank(src, tgt)) {
+        crit = true;
+        if (src.team === 'hero') this.combo(src, 'Flanc !', 5);
+      } else if (!this.dry && src.crit > 0 && this.rand() < src.crit / 400) crit = true;
+    }
+    const base = o.raw ?? coef * (src?.power ?? 0);
+    let amount = this.computeDamage(o.raw !== undefined ? null : src, tgt, base, crit);
+    if (o.raw !== undefined) amount = Math.max(1, Math.round(o.raw * (1 - tgt.armor * 0.5)));
+    let absorbed = 0;
+    const sh = this.status(tgt, 'protege');
+    if (sh && (sh.value ?? 0) > 0) {
+      absorbed = Math.min(sh.value!, amount);
+      sh.value! -= absorbed;
+      amount -= absorbed;
+      if (sh.value! <= 0) {
+        this.removeStatus(tgt, 'protege');
+        const owner = this.unit(sh.sourceId);
+        if (owner && owner.resource?.kind === 'mana' && owner.state === 'alive') this.gainResource(owner, 8);
+      }
+    }
+    tgt.hp = Math.max(0, tgt.hp - amount);
+    this.emit({ t: 'damage', sourceId: src?.id ?? null, targetId: tgt.id, amount, absorbed, crit, hp: tgt.hp, kind: o.kind });
+    if (tgt.resource?.kind === 'rage' && src && src.team !== tgt.team) this.gainResource(tgt, 1);
+    if (tgt.hp <= 0) this.onZero(tgt);
+    else {
+      if (tgt.boss && !tgt.aiState.summoned && tgt.hp <= tgt.maxHp / 2) this.summonAdds(tgt);
+      if (tgt.team === 'hero' && tgt.hp < tgt.maxHp * 0.3) this.lowHpReaction(tgt);
+    }
+    return amount;
+  }
+
+  private lowHpReaction(t: Unit) {
+    const p = this.alive('hero').find(h => h.armed === 'soinUrgence' && dist(h.pos, t.pos) <= 4 && (h.resource?.cur ?? 0) >= 10);
+    if (!p) return;
+    p.armed = null;
+    p.resource!.cur -= 10;
+    this.emit({ t: 'resource', unitId: p.id, cur: p.resource!.cur });
+    this.emit({ t: 'reaction', unitId: p.id, reactionId: 'soinUrgence', targetId: t.id });
+    this.heal(p, t, K.soinUrgence * p.power);
+  }
+
+  private onZero(u: Unit) {
+    u.cast = null;
+    u.armed = null;
+    if (u.team === 'hero') {
+      u.state = 'downed';
+      u.downedTurns = 2;
+      for (const st of [...u.statuses]) this.removeStatus(u, st.id);
+      this.emit({ t: 'downed', unitId: u.id });
+    } else {
+      u.state = 'dead';
+      u.statuses = [];
+      this.emit({ t: 'death', unitId: u.id });
+    }
+    for (const e of this.alive('enemy')) if (e.intent?.targetId === u.id && !e.cast) planIntent(this, e);
+    this.checkOutcome();
+  }
+
+  private summonAdds(boss: Unit) {
+    boss.aiState.summoned = 1;
+    const pts = (this.s as BattleState & { summonPoints?: Pos[] }).summonPoints ?? [];
+    let n = this.s.units.filter(u => u.kind === 'pyromancien').length;
+    for (const p of pts) {
+      const free = unitAt(this.s, p) ? this.freeAdjacent(p, p) : p;
+      if (!free) continue;
+      n++;
+      const add = this.spawn('pyromancien', free, `pyromancien-${n}`, this.s.time + 50);
+      this.emit({ t: 'summon', unitId: add.id });
+      planIntent(this, add);
+    }
+  }
+
+  heal(src: Unit, tgt: Unit, amount: number) {
+    if (tgt.state !== 'alive') return;
+    const a = Math.min(tgt.maxHp - tgt.hp, Math.round(amount * (1 + src.versa / 200)));
+    tgt.hp += a;
+    this.emit({ t: 'heal', sourceId: src.id, targetId: tgt.id, amount: a, hp: tgt.hp });
+  }
+
+  shield(src: Unit, tgt: Unit, amount: number) {
+    const v = Math.round(amount);
+    const cur = this.status(tgt, 'protege');
+    const total = Math.min(Math.round(tgt.maxHp * 0.6), (cur?.value ?? 0) + v);
+    this.addStatus(tgt, 'protege', 3, { value: total, sourceId: src.id });
+    this.emit({ t: 'shield', sourceId: src.id, targetId: tgt.id, amount: v });
+  }
+
+  addStatus(u: Unit, id: StatusId, turns: number, extra: { sourceId?: string; value?: number; stacks?: number } = {}) {
+    if (u.state !== 'alive') return;
+    const cur = this.status(u, id);
+    if (cur) {
+      cur.turns = Math.max(cur.turns, turns);
+      if (extra.value !== undefined) cur.value = extra.value;
+      if (extra.stacks !== undefined) cur.stacks = extra.stacks;
+      if (extra.sourceId) cur.sourceId = extra.sourceId;
+    } else u.statuses.push({ id, turns, ...extra });
+    this.emit({ t: 'statusAdd', unitId: u.id, status: id, stacks: extra.stacks });
+  }
+
+  removeStatus(u: Unit, id: StatusId) {
+    const before = u.statuses.length;
+    u.statuses = u.statuses.filter(st => st.id !== id);
+    if (u.statuses.length !== before) this.emit({ t: 'statusRemove', unitId: u.id, status: id });
+  }
+
+  gainResource(u: Unit, n: number) {
+    if (!u.resource) return;
+    const before = u.resource.cur;
+    u.resource.cur = Math.max(0, Math.min(u.resource.max, u.resource.cur + n));
+    if (u.resource.cur !== before) this.emit({ t: 'resource', unitId: u.id, cur: u.resource.cur });
+  }
+
+  combo(u: Unit, label: string, momentum: number) {
+    this.emit({ t: 'combo', unitId: u.id, label });
+    if (u.team === 'hero') {
+      this.s.momentum = Math.min(100, this.s.momentum + momentum);
+      this.emit({ t: 'momentum', value: this.s.momentum });
+    }
+  }
+
+  addZone(kind: Zone['kind'], cells: Pos[], duration: number, value: number, owner: Unit) {
+    const z: Zone = { id: `z${++this.s.seq}`, kind, cells: cells.map(c => ({ ...c })), expiresAt: this.s.time + duration, value, ownerId: owner.id, team: owner.team };
+    this.s.zones.push(z);
+    this.emit({ t: 'zoneAdd', zone: z });
+  }
+
+  /** Ordre prévisionnel des prochains tours (pour la frise). */
+  forecast(n = 10): { unitId: string; at: number }[] {
+    const sim = this.s.units.filter(u => u.state !== 'dead').map(u => ({ id: u.id, at: u.nextAt, step: Math.round(TIME_COST.N * u.speed * hasteFactor(u.haste)), hero: u.team === 'hero' }));
+    const cur = this.current();
+    const out: { unitId: string; at: number }[] = [];
+    if (cur && cur.state !== 'dead') {
+      out.push({ unitId: cur.id, at: this.s.time });
+      const c = sim.find(x => x.id === cur.id);
+      if (c) c.at += c.step;
+    }
+    while (out.length < n && sim.length) {
+      sim.sort((a, b) => a.at - b.at || (a.hero === b.hero ? 0 : a.hero ? -1 : 1));
+      out.push({ unitId: sim[0].id, at: sim[0].at });
+      sim[0].at += sim[0].step;
+    }
+    return out;
+  }
+}
