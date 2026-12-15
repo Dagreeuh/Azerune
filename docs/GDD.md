@@ -21,7 +21,7 @@
 - 🟡 Le propriétaire d'un champion recruté reçoit une récompense.
 - 🟡 Taille d'escouade : **4** en donjon et Mythique+, **6** en raid.
 - 🟡 Compositions conseillées selon le mode de jeu (pas imposées).
-- ❓ Changement de spécialisation du champion principal.
+- ✅ Le champion principal peut **changer de spé hors combat** (même classe).
 - ❓ Puissance des bots par rapport aux champions de joueurs.
 
 ## 3. Combat
@@ -31,8 +31,10 @@
 - 🟡 Vitesse/Hâte avec rendements décroissants et plafond.
 - 🟡 Noyau tactique : **incantations ennemies télégraphiées + interruptions** et **états marqueurs (préparation → conclusion)** entre classes.
 - 🟡 À prototyper : jauge d'**Élan** d'équipe alimentée par les bonnes décisions.
-- ❓ Type de grille, orientation/flanc, ligne de vue, terrain.
-- ❓ Économie d'actions (déplacement, action, réaction), ressources par classe.
+- ✅ Grille **carrée**.
+- 🟡 Flanc par position (bonus si un allié est à l'opposé de la cible), sans orientation.
+- ✅ Économie d'actions : **déplacement + 1 action + 1 réaction** par tour.
+- ❓ Fonctionnement des réactions, ressources par classe, ligne de vue, terrain.
 - ❓ Système de menace / IA ennemie.
 
 ## 4. Classes et spécialisations
