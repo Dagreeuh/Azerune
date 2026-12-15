@@ -55,13 +55,43 @@
 
 - ✅ Archétypes de rôles tank / soigneur / DPS, spés à forte identité.
 - ✅ Démarrer avec un noyau de spés profondes avant d'élargir.
-- ✅ **Spés pilotes du prototype** :
-  - Tank — **Guerrier Protection** (rage générée en encaissant) : zone de contrôle, interposition, provocation.
-  - Soigneur — **Prêtre de prévention** (mana) : boucliers, soins anticipés, réaction d'urgence.
-  - DPS mêlée — **Voleur** (énergie + points de combo) : flanc, états, critiques sous condition.
-  - DPS distance — **Mage Givre** (mana, incantations) : coût en temps, contrôle, Gel → Éclat.
+- ✅ **Spés pilotes du prototype** (noms de capacités provisoires ; temps : R rapide, N normal, L lourd) :
+
+  **Guerrier Protection** (tank) — *Rage : +1 par coup subi.*
+  - Heurt de bouclier (N) : dégâts + Affaibli.
+  - Défi (R, CD 2) : Provoqué, portée 3.
+  - Brise-armure (N, 2 Rage) : dégâts + Exposé.
+  - Bond protecteur (R, CD 3) : saute vers un allié et le garde 1 tour.
+  - Rempart (L, 3 Rage) : −50 % dégâts subis, zone de contrôle rayon 2.
+  - Réactions : Interposition · Heurt interruptif (contact).
+
+  **Prêtre de prévention** (soigneur) — *Mana : réserve fixe, récupérée quand un bouclier est brisé.*
+  - Égide (N) : Protégé.
+  - Sentence (N) : dégâts + soin de l'allié le plus blessé à portée.
+  - Grâce différée (L) : gros soin au début du prochain tour de l'allié.
+  - Flétrissure (N) : Affaibli.
+  - Sanctuaire (L, CD long) : zone 3×3, réduction de dégâts 2 tours.
+  - Réactions : Soin d'urgence (allié < 30 %) · Égide réflexe (allié ciblé par une attaque télégraphiée).
+
+  **Voleur** (DPS mêlée) — *Points de combo (max 5) : +1 par coup de construction, +2 en flanc.*
+  - Frappe vicieuse (N) : dégâts + PC.
+  - Entaille (N) : Saignement + PC.
+  - Exécution (N, finisher) : dégâts × PC, bonus par Saignement consommé.
+  - Ruse (R, CD 2) : Exposé.
+  - Glissement (R, CD 3) : téléportation dans le dos de la cible.
+  - Réactions : Dérobade (esquive la prochaine attaque mêlée) · Coup sec (interruption au contact).
+
+  **Mage Givre** (DPS distance) — *Concentration (max 5) : +1 par tour sans se déplacer.*
+  - Trait de givre (N) : dégâts + Ralenti (→ Gelé).
+  - Onde glaciale (N, CD 3) : Ralenti sur les ennemis adjacents.
+  - Éclat de glace (N, 2 Conc.) : consomme Gelé → critique + éclats autour.
+  - Tempête de grêle (L, 3 Conc., incantation 1 tour) : zone 3×3, dégâts + Ralenti 2 tours.
+  - Transfert (R, CD 3) : téléportation 3 cases, remet la Concentration à 0.
+  - Réactions : Dissipation (interruption à distance, CD long) · Carapace de glace.
+
+- ✅ Personnalisation : **talents qui modifient les capacités** (barre de capacités fixe par spé).
 - ✅ Nommage : noms génériques de fantasy conservés (guerrier, mage, prêtre, voleur, chasseur, paladin, druide, chaman) ; les classes à identité propre à une licence seront **réinventées** (nom et concept).
-- ❓ Liste des classes, ressource signature de chacune, personnalisation (talents).
+- ❓ Liste complète des classes, arbres de talents.
 
 ## 5. Itemisation
 
@@ -86,7 +116,7 @@
 ## 9. Feuille de route
 
 1. ✅ Vocabulaire des états communs
-2. Fiches des 4 spés pilotes
+2. ✅ Fiches des 4 spés pilotes
 3. Stats et équipement minimum pour le prototype
 4. Ennemis du prototype (3-4 types + 1 mini-boss)
 5. Choix technique
