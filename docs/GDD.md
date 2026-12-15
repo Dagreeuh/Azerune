@@ -142,6 +142,8 @@
 
 - ✅ Pixel art cohérent, lisibilité tactique prioritaire, effets valorisant les combos.
 - ✅ Contrainte : pas de production d'animations côté équipe ; l'approche visuelle doit maximiser le rendu avec des moyens limités.
+- ✅ Sprites **générés par Claude** pour le prototype (32 px, palette restreinte libre de droits) ; sprites remplaçables sans toucher au code (pack d'un artiste envisageable plus tard).
+- ✅ Rendu porté par : **animation procédurale** (respiration, élan, recul, écrasement/étirement, flash d'impact), **effets de sorts codés** (particules, lueurs, signature visuelle par état, effet amplifié sur les combos, arrêt sur image et secousse), **éclairage dynamique et ambiance**, **lisibilité** (contours par camp, cases télégraphiées pulsantes, grandes icônes d'état).
 
 ## 9. Feuille de route
 
@@ -149,13 +151,19 @@
 2. ✅ Fiches des 4 spés pilotes
 3. ✅ Stats et équipement minimum pour le prototype
 4. ✅ Ennemis du prototype (3-4 types + 1 mini-boss)
-5. Choix technique
+5. ✅ Choix technique
 6. Prototype : une salle de combat jouable
+
+### Périmètre du prototype ✅
+
+- Inclus : un combat normal + le combat de la Gardienne ; les 4 spés avec équipement fixe ; tous les systèmes validés (frise, coût en temps, réactions armées, états, zone de contrôle, Rupture).
+- Exclus : talents, interface d'équipement, multijoueur, progression.
 
 ## 10. Technique
 
 - ✅ Code du jeu dans un **nouveau dépôt privé dédié**.
 
-- 🟡 Moteur de combat **déterministe** (hasard à graine), séparé du rendu : rejouabilité, tests d'équilibrage automatisés, vérification éventuelle par serveur.
+- ✅ **TypeScript + Phaser** (navigateur d'abord, empaquetage PC plus tard via Tauri/Electron).
+- ✅ Moteur de combat **déterministe** (hasard à graine), séparé du rendu : rejouabilité, tests d'équilibrage automatisés, vérification éventuelle par serveur.
 - 🟡 Backend léger pour partager les champions (le risque de triche entre amis est faible).
-- ❓ Moteur / langage, hébergement, plateforme de distribution (pourboire).
+- ❓ Hébergement, backend, plateforme de distribution (pourboire).
