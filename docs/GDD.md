@@ -39,6 +39,16 @@
 - ✅ Menace : **zone de contrôle** du tank (pénalité si un ennemi au contact frappe ailleurs ou s'éloigne) + **intentions ennemies visibles** (cible affichée, détournable par provocation/interposition).
 - ✅ Hasard : **aucun coup raté** ; **critiques sous conditions tactiques** (cible exposée, flanc, état consommé) ; la stat Critique augmente leur puissance ou ajoute une petite chance hors conditions.
 - ✅ Mort : **à terre 2 tours**, relevable par un allié adjacent (coûte son action), sinon KO ; résurrection en combat limitée.
+- ✅ **États communs** (une icône, une règle chacun ; un état consommé disparaît) :
+  - **Exposé** : le prochain coup subi est critique.
+  - **Ralenti → Gelé** : ralentir une cible déjà ralentie la gèle (immobile, ne peut pas réagir).
+  - **Saignement** : dégâts par tour, cumulable ×3.
+  - **Provoqué** : doit cibler le tank.
+  - **Interrompu** : incantation annulée, recule sur la frise.
+  - **Affaibli** : inflige moins de dégâts.
+  - **Protégé** (allié) : bouclier absorbant ; s'il est brisé, le Prêtre récupère de la mana.
+  - Maximum **un contrôle fort** (Gelé ou Interrompu) actif par cible.
+- ✅ **Jauge de Rupture** (boss) : les contrôles remplissent la jauge au lieu de s'appliquer ; pleine → boss **Vulnérable** 1 tour (dégâts subis augmentés, incantation annulée), puis remise à zéro.
 - ✅ Terrain v1 **minimal** : obstacles (bloquent déplacement et ligne de vue) + zones dangereuses. Couvert en réserve ; pas de hauteur.
 
 ## 4. Classes et spécialisations
@@ -73,7 +83,16 @@
 
 - ✅ Pixel art cohérent, lisibilité tactique prioritaire, effets valorisant les combos.
 
-## 9. Technique
+## 9. Feuille de route
+
+1. ✅ Vocabulaire des états communs
+2. Fiches des 4 spés pilotes
+3. Stats et équipement minimum pour le prototype
+4. Ennemis du prototype (3-4 types + 1 mini-boss)
+5. Choix technique
+6. Prototype : une salle de combat jouable
+
+## 10. Technique
 
 - 🟡 Moteur de combat **déterministe** (hasard à graine), séparé du rendu : rejouabilité, tests d'équilibrage automatisés, vérification éventuelle par serveur.
 - 🟡 Backend léger pour partager les champions (le risque de triche entre amis est faible).
