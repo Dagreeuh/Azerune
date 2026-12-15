@@ -117,6 +117,27 @@
 - ✅ Mythique+ : le chrono devient une **limite de tours** sur tout le donjon ; une mort coûte des tours.
 - ❓ Campagne / progression avant la fin de jeu.
 
+### Prototype — ennemis (thème placeholder : culte du feu)
+
+- ✅ **Brute** (mêlée, résistante) : coup lourd télégraphié sur une cible → teste zone de contrôle, Provocation, Interposition.
+- ✅ **Pyromancien** (distance) : boule de feu incantée 1 tour ; non interrompue → gros dégâts + feu au sol 2 tours.
+- ✅ **Rôdeur** (mobile) : cherche la cible la plus fragile (souvent le soigneur).
+- ✅ **Acolyte** : soigne et protège les ennemis → priorisation, Affaibli, interruptions.
+- ✅ IA : intention affichée (cible + action), priorités simples et prévisibles.
+
+### Prototype — mini-boss : la Gardienne des Cendres
+
+- ✅ Jauge de Rupture.
+- ✅ **Balayage** (télégraphié) : cône frontal sur le tank.
+- ✅ **Embrasement** : cases marquées qui s'enflamment au tour suivant.
+- ✅ **Éruption** : incantation 2 tours touchant toute la salle, annulable **uniquement par une Rupture complète**.
+- ✅ À 50 % de vie : invoque 2 Pyromanciens.
+- ✅ Rage au tour X (plafond souple).
+
+### Prototype — format
+
+- ✅ Grille 10×10 à 12×12 ; 4 héros contre 4-6 ennemis ; combat de boss : Gardienne + 1-2 ennemis.
+
 ## 8. Direction artistique
 
 - ✅ Pixel art cohérent, lisibilité tactique prioritaire, effets valorisant les combos.
@@ -126,7 +147,7 @@
 1. ✅ Vocabulaire des états communs
 2. ✅ Fiches des 4 spés pilotes
 3. ✅ Stats et équipement minimum pour le prototype
-4. Ennemis du prototype (3-4 types + 1 mini-boss)
+4. ✅ Ennemis du prototype (3-4 types + 1 mini-boss)
 5. Choix technique
 6. Prototype : une salle de combat jouable
 
