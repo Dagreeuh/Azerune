@@ -185,9 +185,11 @@ export class Battle {
       if (u.cast.turnsLeft <= 0) {
         const c = u.cast;
         u.cast = null;
-        this.emit({ t: 'castResolve', unitId: u.id, abilityId: c.abilityId, cells: c.cells });
+        const d = ABILITIES[c.abilityId];
         const tgt = this.unit(c.targetId);
-        this.runEffect(u, ABILITIES[c.abilityId], tgt?.pos ?? c.cells[0] ?? u.pos, c.cells, 1);
+        const cells = d.homing && tgt && tgt.state === 'alive' ? areaCells(this.s, d.area, tgt.pos, tgt.pos) : c.cells;
+        this.emit({ t: 'castResolve', unitId: u.id, abilityId: c.abilityId, cells });
+        this.runEffect(u, d, tgt?.pos ?? c.cells[0] ?? u.pos, cells, 1);
       }
     }
     return u.state === 'alive';

@@ -1,0 +1,167 @@
+import { ABILITIES } from '../data/abilities';
+import { ENCOUNTERS } from '../data/encounters';
+import { Battle } from '../engine/battle';
+import { eq, unitAt } from '../engine/grid';
+import type { BattleEvent, Pos } from '../engine/types';
+import { playHeroTurn } from '../sim/bot';
+import type { BattleScene } from './BattleScene';
+import { Hud } from './ui/hud';
+
+type Mode = { kind: 'none' } | { kind: 'move' } | { kind: 'ability'; id: string };
+
+/** Relie le moteur, la scène Phaser et l'interface HTML. */
+export class Controller {
+  b!: Battle;
+  hud: Hud;
+  mode: Mode = { kind: 'none' };
+  busy = false;
+  private hover: Pos | null = null;
+
+  constructor(private scene: BattleScene) {
+    this.hud = new Hud({
+      selectAbility: id => this.selectAbility(id),
+      toggleReaction: id => this.toggleReaction(id),
+      endTurn: () => this.endTurn(),
+      momentum: () => this.run(() => this.b.useMomentum()),
+      autoHero: () => this.autoHero(),
+      toggleAuto: () => { this.hud.auto = !this.hud.auto; this.hud.refresh(); if (this.hud.auto) this.autoHero(); },
+      toggleSpeed: () => { this.hud.speed = this.hud.speed === 1 ? 2 : this.hud.speed === 2 ? 3 : 1; this.scene.spd = this.hud.speed; this.hud.refresh(); },
+      startEncounter: id => this.start(id),
+      menu: () => this.hud.showMenu(),
+    });
+    scene.onHover = p => this.onHover(p);
+    scene.onClick = (p, right) => this.onClick(p, right);
+    window.addEventListener('keydown', e => this.onKey(e));
+  }
+
+  start(id: string) {
+    this.hud.hideOverlay();
+    this.b = Battle.create(ENCOUNTERS[id], (Date.now() % 1_000_000) + 1);
+    this.scene.build(this.b);
+    this.hud.setup(this.b);
+    this.mode = { kind: 'none' };
+    void this.play(this.b.start());
+  }
+
+  private async play(ev: BattleEvent[]) {
+    this.busy = true;
+    this.hud.locked = true;
+    this.scene.clearHighlights();
+    this.hud.refresh();
+    this.hud.log(ev);
+    await this.scene.play(ev);
+    this.busy = false;
+    this.hud.locked = false;
+    this.after();
+  }
+
+  private run(fn: () => BattleEvent[]) {
+    if (this.busy || !this.b?.isHeroTurn()) return;
+    void this.play(fn());
+  }
+
+  private after() {
+    this.hud.selected = null;
+    this.hud.refresh();
+    if (this.b.s.outcome !== 'ongoing') { this.scene.clearHighlights(); setTimeout(() => this.hud.showEnd(this.b.s.outcome as 'victory' | 'defeat'), 700); return; }
+    if (!this.b.isHeroTurn()) return;
+    if (this.hud.auto) { setTimeout(() => this.autoHero(), 250 / this.scene.spd); return; }
+    const u = this.b.current()!;
+    this.mode = u.moved ? { kind: 'none' } : { kind: 'move' };
+    this.highlight();
+  }
+
+  private highlight() {
+    this.scene.clearHighlights();
+    const u = this.b.current();
+    if (!u || !this.b.isHeroTurn() || this.busy) return;
+    if (this.mode.kind === 'move') {
+      this.scene.setMoveCells([...this.b.moveTargets(u).values()].map(r => r.pos).filter(p => !eq(p, u.pos)));
+    } else if (this.mode.kind === 'ability') {
+      const d = ABILITIES[this.mode.id];
+      const ally = ['ally', 'allyOrSelf', 'downedAlly'].includes(d.target);
+      this.scene.setTargetCells(this.b.validTargets(u, this.mode.id), ally);
+    }
+    this.previewAt(this.hover);
+  }
+
+  private previewAt(p: Pos | null) {
+    this.scene.setAreaCells([]);
+    this.scene.setPreview([]);
+    const u = this.b.current();
+    if (!p || !u || this.mode.kind !== 'ability' || !this.b.isValidTarget(u, this.mode.id, p)) return;
+    this.scene.setAreaCells(this.b.affectedCells(u, this.mode.id, p));
+    this.scene.setPreview(this.b.preview(u, this.mode.id, p));
+  }
+
+  private onHover(p: Pos | null) {
+    if (!this.b) return;
+    this.hover = p;
+    this.scene.setHover(p);
+    const unit = p ? unitAt(this.b.s, p) ?? this.b.s.units.find(u => u.state === 'downed' && eq(u.pos, p)) : undefined;
+    this.scene.setHoverUnit(unit?.id ?? null);
+    if ((unit?.id ?? null) !== this.hud.inspected) { this.hud.inspected = unit?.id ?? null; this.hud.refresh(); }
+    if (!this.busy) this.previewAt(p);
+  }
+
+  private onClick(p: Pos, right: boolean) {
+    if (!this.b || this.busy || !this.b.isHeroTurn()) return;
+    const u = this.b.current()!;
+    if (right) { this.cancel(); return; }
+    if (this.mode.kind === 'ability') {
+      if (this.b.isValidTarget(u, this.mode.id, p)) { const id = this.mode.id; this.mode = { kind: 'none' }; this.run(() => this.b.useAbility(id, p)); }
+      else this.cancel();
+      return;
+    }
+    if (this.mode.kind === 'move' && this.b.moveTargets(u).has(p.y * this.b.s.width + p.x) && !eq(p, u.pos)) {
+      this.run(() => this.b.move(p));
+    }
+  }
+
+  private cancel() {
+    if (this.busy || !this.b?.isHeroTurn()) return;
+    const u = this.b.current()!;
+    this.hud.selected = null;
+    this.mode = u.moved ? { kind: 'none' } : { kind: 'move' };
+    this.hud.refresh();
+    this.highlight();
+  }
+
+  selectAbility(id: string) {
+    if (this.busy || !this.b?.isHeroTurn()) return;
+    const u = this.b.current()!;
+    const chk = this.b.canUse(u, id);
+    if (!chk.ok) { this.hud.toast(chk.reason ?? 'Impossible'); return; }
+    if (this.mode.kind === 'ability' && this.mode.id === id) { this.cancel(); return; }
+    const d = ABILITIES[id];
+    if (d.target === 'self') { this.run(() => this.b.useAbility(id, u.pos)); return; }
+    if (!this.b.validTargets(u, id).length) { this.hud.toast('Aucune cible à portée'); return; }
+    this.mode = { kind: 'ability', id };
+    this.hud.selected = id;
+    this.hud.refresh();
+    this.highlight();
+  }
+
+  toggleReaction(id: string) {
+    if (this.busy || !this.b?.isHeroTurn()) return;
+    const u = this.b.current()!;
+    if (!this.b.armReaction(u.armed === id ? null : id)) { this.hud.toast('Réaction indisponible'); return; }
+    this.hud.refresh();
+    this.scene.sync();
+  }
+
+  endTurn() { this.run(() => { this.scene.clearHighlights(); return this.b.endTurn(); }); }
+
+  autoHero() { this.run(() => playHeroTurn(this.b)); }
+
+  private onKey(e: KeyboardEvent) {
+    if (!this.b || document.getElementById('overlay')!.classList.contains('show')) return;
+    const u = this.b.current();
+    if (e.key === 'Escape') this.cancel();
+    else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.endTurn(); }
+    else if (e.key === 'a' || e.key === 'A') this.autoHero();
+    else if (u && /^[1-6]$/.test(e.key)) this.selectAbility(u.abilities[Number(e.key) - 1]);
+    else if (u && (e.key === 'q' || e.key === 'Q') && u.reactions[0]) this.toggleReaction(u.reactions[0]);
+    else if (u && (e.key === 'e' || e.key === 'E') && u.reactions[1]) this.toggleReaction(u.reactions[1]);
+  }
+}

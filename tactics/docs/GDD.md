@@ -142,7 +142,7 @@
 
 - ✅ Pixel art cohérent, lisibilité tactique prioritaire, effets valorisant les combos.
 - ✅ Contrainte : pas de production d'animations côté équipe ; l'approche visuelle doit maximiser le rendu avec des moyens limités.
-- ✅ Sprites **générés par Claude** pour le prototype (32 px, palette restreinte libre de droits) ; sprites remplaçables sans toucher au code (pack d'un artiste envisageable plus tard).
+- ✅ Sprites **générés par Claude** pour le prototype (16 px affichés ×3 ; 24 px pour le boss, palette restreinte libre de droits) ; sprites remplaçables sans toucher au code (pack d'un artiste envisageable plus tard).
 - ✅ Rendu porté par : **animation procédurale** (respiration, élan, recul, écrasement/étirement, flash d'impact), **effets de sorts codés** (particules, lueurs, signature visuelle par état, effet amplifié sur les combos, arrêt sur image et secousse), **éclairage dynamique et ambiance**, **lisibilité** (contours par camp, cases télégraphiées pulsantes, grandes icônes d'état).
 
 ## 9. Feuille de route
@@ -152,16 +152,23 @@
 3. ✅ Stats et équipement minimum pour le prototype
 4. ✅ Ennemis du prototype (3-4 types + 1 mini-boss)
 5. ✅ Choix technique
-6. Prototype : une salle de combat jouable
+6. 🟡 Prototype : jouable (dossier `tactics/`), en cours de retours
 
 ### Périmètre du prototype ✅
 
 - Inclus : un combat normal + le combat de la Gardienne ; les 4 spés avec équipement fixe ; tous les systèmes validés (frise, coût en temps, réactions armées, états, zone de contrôle, Rupture).
 - Exclus : talents, interface d'équipement, multijoueur, progression.
 
+### Prototype — état actuel
+
+- Jouable : les deux combats, les 4 spés, tous les systèmes validés.
+- Équilibrage **préliminaire** réglé au simulateur (le pilote automatique gagne l'Avant-poste en perdant parfois un héros ; la Gardienne est plus exigeante). Chiffres dans `tactics/data/`.
+- Ajout de règle pendant le prototypage, **à valider** 🟡 : la Boule de feu du Pyromancien **suit sa cible** (sinon on l'esquivait toujours gratuitement) ; on la contre en l'interrompant, en protégeant ou en s'écartant de ses alliés.
+
 ## 10. Technique
 
-- ✅ Code du jeu dans un **nouveau dépôt privé dédié**.
+- ✅ Code du jeu dans le dossier **`tactics/`** du dépôt Azerune (dépôt dédié abandonné pour simplifier).
+- ✅ Architecture : `engine/` (moteur pur, déterministe) · `data/` · `render/` (Phaser + interface HTML) · `sim/` (pilote automatique, simulateur) · `tests/`.
 
 - ✅ **TypeScript + Phaser** (navigateur d'abord, empaquetage PC plus tard via Tauri/Electron).
 - ✅ Moteur de combat **déterministe** (hasard à graine), séparé du rendu : rejouabilité, tests d'équilibrage automatisés, vérification éventuelle par serveur.
