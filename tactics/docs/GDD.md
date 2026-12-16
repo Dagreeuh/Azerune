@@ -123,7 +123,7 @@
   - Bosquet (L, 4 Sève, CD long) : Régénération sur les alliés à 2 cases ou moins d'une case.
   - Réactions : Peau d'écorce (allié à portée attaqué → −30 % sur ce coup, CD 3) · Renaissance (relève à distance, portée 4, une fois par combat).
   - Maîtrise : Régénérations plus fortes sur les alliés sous 50 %.
-  - 🟡 Règles précisées au prototypage (à valider) : la Régénération soigne au début du tour du porteur et fleurit juste après son dernier soin ; « adjacent » compte les diagonales, comme pour les totems ; la Régénération qui a sauté fleurit (+1 Sève) sans sauter de nouveau ; Floraison concentrée = 2 soins de Régénération, seulement pour le Bourgeon ; Bosquet : losange à 2 cases (distance comme la Chaîne de soins), sans propagation ; Ronces : un ennemi qui entre dans la zone n'est touché qu'une fois par déplacement, et sur le boss le Ralenti donne +20 de Rupture ; Ronces étouffantes interrompent un ennemi qui **commence** une incantation dans la zone (boss : +40 de Rupture) ; Peau d'écorce protège aussi le Druide ; Renaissance relève l'allié dès qu'il tombe et ne compte pas comme une mise à terre en Mythique+ ; les soins du Druide ne visent ni le Fauve ni les totems.
+  - ✅ Règles précisées au prototypage : la Régénération soigne au début du tour du porteur et fleurit juste après son dernier soin ; « adjacent » compte les diagonales, comme pour les totems ; la Régénération qui a sauté fleurit (+1 Sève) sans sauter de nouveau ; Floraison concentrée = 2 soins de Régénération, seulement pour le Bourgeon ; Bosquet : losange à 2 cases (distance comme la Chaîne de soins), sans propagation ; Ronces : un ennemi qui entre dans la zone n'est touché qu'une fois par déplacement, et sur le boss le Ralenti donne +20 de Rupture ; Ronces étouffantes interrompent un ennemi qui **commence** une incantation dans la zone (boss : +40 de Rupture) ; Peau d'écorce protège aussi le Druide ; Renaissance relève l'allié dès qu'il tombe et ne compte pas comme une mise à terre en Mythique+ ; les soins du Druide ne visent ni le Fauve ni les totems.
 
 - ✅ Talents des nouvelles classes (gain · *prix*) :
 
@@ -239,7 +239,7 @@
 6. ✅ Prototype : jouable (dossier `tactics/`), retours intégrés
 7. ✅ Talents et équipement : jouables dans le prototype (écran Champions, butin)
 8. 🟡 Mythique+ : Bastion des Cendres jouable (clé, affixes, limite de tours), en attente de retours
-9. 🟡 Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; **Druide du Renouveau** jouable (Régénération, floraison, Sève, Ronces, talents)
+9. ✅ Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; **Druide du Renouveau** jouable (Régénération, floraison, Sève, Ronces, talents)
 
 ### Périmètre du prototype ✅
 
