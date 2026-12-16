@@ -273,7 +273,7 @@
 9. ✅ Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; **Druide du Renouveau** jouable (Régénération, floraison, Sève, Ronces, talents)
 10. ✅ Champion principal et bots : jouable (choix du champion, 3 bots offerts, recrutement, Or, entretien, revente, butin réservé au champion)
 11. ✅ Raid à 6 : **Cœur du Brasier** jouable (groupe de 6 avec renforts, 3 boss, relèvements limités, butin et Or)
-12. 🟡 Multijoueur asynchrone : serveur, comptes, amis, fiches, classement et recrutement de champions d'amis jouables ; en attente du déploiement sur la VM et de retours
+12. 🟡 Multijoueur asynchrone : serveur, comptes, amis, fiches, classement et recrutement de champions d'amis jouables, règles validées ; en attente du déploiement sur la VM
 
 ### Périmètre du prototype ✅
 
@@ -310,7 +310,7 @@
   - **l'ami gagne +5 Or par sortie**, crédités à sa prochaine connexion.
 - ✅ **Classement** (vous et vos amis), colonnes triables : niveau d'objet moyen, meilleur Mythique+ dans les temps, boss du raid vaincus, nombre de recrutements ; clic sur un nom pour ouvrir sa fiche.
 - ✅ **Progression** : un point par jour (niveau d'objet, meilleur Mythique+, raid) ; courbe du niveau d'objet sur la fiche, comparée à la vôtre.
-- 🟡 Règles précisées à l'implémentation (à valider) :
+- ✅ Règles précisées à l'implémentation :
   - Un champion d'ami se bat à **pleine puissance avec son propre équipement** (plafonné), sans le −10 % des bots ; il n'est jamais compté comme renfort en raid.
   - Une « sortie » payée à l'ami : un combat simple, une clé Mythique+ (terminée ou abandonnée, une seule fois par clé), ou une tentative de boss de raid.
   - À la **connexion** sur un navigateur, la sauvegarde du compte remplace celle du navigateur (gardée en copie locale) ; ensuite, la sauvegarde la plus récente gagne.
