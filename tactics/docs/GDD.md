@@ -90,15 +90,20 @@
   - Réactions : Dissipation (interruption à distance, CD long) · Carapace de glace.
 
 - ✅ Personnalisation : **talents qui modifient les capacités** (barre de capacités fixe par spé).
-- ✅ Structure : **3 rangs de 2 choix** par spé (rang 1 ressource/rotation, rang 2 utilité, rang 3 capacité majeure transformée) ; modifiables hors combat ; tous ouverts dans le prototype (déblocage par niveau plus tard).
-- ✅ Talents des spés pilotes (A / B) :
+- ✅ Structure : **3 rangs de 2 choix** par spé ; modifiables hors combat ; tous ouverts dans le prototype (déblocage par niveau plus tard).
+- ✅ Principe des choix (approche C) : **chaque talent a un gain et un prix**, et chaque rang oppose deux situations, pour que le bon choix dépende du combat :
+  - Rang 1 — **ressource** : deux façons de gérer la ressource signature.
+  - Rang 2 — **utilité** : contrôle (A) ou protection/survie (B).
+  - Rang 3 — **puissance** : cible unique/boss (A) ou groupe (B).
+- ✅ Talents des spés pilotes (gain · *prix*) :
 
   | Spé | Rang 1 | Rang 2 | Rang 3 |
   |---|---|---|---|
-  | Guerrier | Heurt sonnant (recul +20 sur la frise ; boss : +10 Rupture) / Brise-armure affûté (1 Rage) | Bond salvateur (recharge 2, donne Protégé) / Défi retentissant (provoque aussi à 2 cases) | Rempart partagé (alliés adjacents −25 %) / Rempart vengeur (riposte au contact) |
-  | Prêtre | Égide durable (+1 tour, 1 Mana / 6 dégâts) / Sentence radieuse (2 soins) | Grâce prompte (action Normale) / Flétrissure contagieuse (ennemis adjacents) | Sanctuaire apaisant (soin par tour) / Égide éclatante (50 % de l'absorbé en dégâts autour) |
-  | Voleur | Entaille profonde (2 cumuls) / Opportuniste (flanc : +3 PC) | Pas de l'ombre (Glissement recharge 2) / Ruse aveuglante (+ Affaibli) | Exécution en chaîne (si mort : +2 PC et un déplacement) / Coup de grâce (critique sous 30 % PV) |
-  | Mage | Concentration profonde (max 7) / Esprit vif (Transfert +1 Concentration) | Onde repoussante (repousse d'une case, sauf boss) / Dissipation affûtée (recharge 2) | Tempête instantanée (sans incantation, 4 Concentration) / Éclats givrants (les éclats ralentissent) |
+  | Guerrier | Colère contenue : Rage max 7 · *Rage seulement sur les coups au corps à corps* / Sang chaud : Heurt +1 Rage · *Rage max 3* | Défi retentissant : provoque aussi à 2 cases · *recharge 4* / Bond salvateur : + Protégé · *action Normale* | Brise-crâne : +60 % et +20 Rupture · *3 Rage* / Rempart vengeur : riposte au contact · *Rempart −30 % seulement* |
+  | Prêtre | Égide durable : +1 tour, 1 Mana / 6 dégâts · *bouclier −20 %* / Ferveur : Sentence +5 Mana · *l'Égide ne rend plus de Mana* | Flétrissure contagieuse : ennemis adjacents · *16 Mana* / Grâce prompte : action Normale · *soin −25 %* | Rempart de foi : Égide jusqu'à 100 % des PV · *25 Mana* / Sanctuaire apaisant : soin par tour · *réduction 20 %* |
+  | Voleur | Opportuniste : flanc +3 PC · *hors flanc −25 % de dégâts* / Patience : PC max 7 · *toujours 1 PC par coup* | Ruse aveuglante : + Affaibli · *recharge 3* / Pas de l'ombre : Glissement recharge 2 + Esquive · *action Normale* | Assassinat : à 5 PC, +40 % et +25 Rupture · *exige 5 PC* / Exécution en chaîne : si mort, +2 PC et un déplacement · *−15 %* |
+  | Mage | Ancrage : Concentration max 7 · *−2 par déplacement* / Esprit vif : gain malgré 1 case de déplacement, Transfert +1 · *max 4* | Dissipation affûtée : recharge 2 · *1 Concentration* / Carapace partagée : protège un allié à 3 cases · *bouclier −30 %* | Cœur de glace : Éclat +50 % sur Gelé ou boss · *plus d'éclats* / Tempête instantanée : sans incantation · *4 Concentration* |
+- 🟡 Chiffres des talents à ajuster après retours de jeu (le simulateur juge mal les talents : ses choix changent plus que la puissance réelle).
 - ✅ Nommage : noms génériques de fantasy conservés (guerrier, mage, prêtre, voleur, chasseur, paladin, druide, chaman) ; les classes à identité propre à une licence seront **réinventées** (nom et concept).
 - ❓ Liste complète des classes, arbres de talents.
 

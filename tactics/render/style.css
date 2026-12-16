@@ -213,3 +213,4 @@ button { font-family: inherit; font-variant-ligatures: none; color: inherit; cur
 .insp-tal span.leg { border-color: #fb923c; color: #fdba74; }
 .loot-title { margin-top: 4px; }
 .loot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.tal small.tal-price { color: #fca5a5; }

@@ -29,7 +29,11 @@ export function loadProfile(): Profile {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const p = JSON.parse(raw) as Profile;
-      if (p.items && p.equipped && p.talents) return p;
+      if (p.items && p.equipped && p.talents) {
+        // talents d'une ancienne version : on remet le premier choix du rang
+        for (const k of HERO_KINDS) p.talents[k] = TALENTS[k].map((rank, i) => (rank.some(t => t.id === p.talents[k]?.[i]) ? p.talents[k][i] : rank[0].id));
+        return p;
+      }
     }
   } catch { /* profil illisible : on repart de zéro */ }
   return fresh();

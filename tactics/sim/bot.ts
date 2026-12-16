@@ -9,7 +9,7 @@ import type { BattleEvent, Pos, PreviewEntry, Unit } from '../engine/types';
  */
 const STATUS_VALUE: Record<string, number> = {
   'Exposé': 30, 'Ralenti': 15, 'Gelé': 40, 'Affaibli': 22, 'Provoqué': 25, 'Rempart': 45, 'Gardé': 20,
-  'Grâce différée': 0, 'Saignement': 18, 'Hémorragie !': 0, 'Éclat !': 0,
+  'Grâce différée': 0, 'Saignement': 18, 'Esquive': 15, 'Hémorragie !': 0, 'Éclat !': 0,
 };
 
 function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): number {
@@ -37,7 +37,7 @@ function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): 
     if (tu) sc += tu.hp < tu.maxHp * 0.6 ? 120 : 5;
   }
   if (abilityId === 'sanctuaire') sc += 20 * b.alive('hero').filter(h => entries.some(() => true) && h.hp < h.maxHp * 0.7).length;
-  if (abilityId === 'execution') sc -= (5 - (u.resource?.cur ?? 0)) * 18;
+  if (abilityId === 'execution') sc -= ((u.resource?.max ?? 5) - (u.resource?.cur ?? 0)) * 18;
   return sc;
 }
 
@@ -105,7 +105,8 @@ export function playHeroTurn(b: Battle): BattleEvent[] {
     }
   }
   if (b.s.outcome === 'ongoing') {
-    b.armReaction(chooseReaction(b, u));
+    const r = chooseReaction(b, u);
+    if (!b.armReaction(r)) b.armReaction(u.reactions.find(x => x !== r) ?? null);
     ev.push(...b.endTurn());
   }
   return ev;

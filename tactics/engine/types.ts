@@ -9,7 +9,7 @@ export type UnitState = 'alive' | 'downed' | 'dead';
 
 export type StatusId =
   | 'expose' | 'ralenti' | 'gele' | 'saignement' | 'provoque' | 'affaibli'
-  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage';
+  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive';
 
 export interface Status {
   id: StatusId;
@@ -17,7 +17,6 @@ export interface Status {
   stacks?: number;
   value?: number;     // bouclier restant, soin différé, dégâts par cumul…
   sourceId?: string;
-  acc?: number;       // bouclier : dégâts absorbés cumulés
 }
 
 export type TargetKind = 'enemy' | 'ally' | 'allyOrSelf' | 'self' | 'cell' | 'emptyCell' | 'downedAlly';

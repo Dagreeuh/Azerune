@@ -8,9 +8,10 @@ export const STATUS_INFO: Record<StatusId, { name: string; desc: string; color: 
   provoque: { name: 'Provoqué', desc: 'Doit cibler celui qui l’a provoqué.', color: '#ffb347', good: false },
   affaibli: { name: 'Affaibli', desc: 'Inflige −30 % de dégâts.', color: '#a78bfa', good: false },
   protege: { name: 'Protégé', desc: 'Un bouclier absorbe les dégâts. Ceux du Prêtre lui rendent de la Mana.', color: '#ffe680', good: true },
-  rempart: { name: 'Rempart', desc: '−50 % de dégâts subis, zone de contrôle élargie.', color: '#9ad0ff', good: true },
+  rempart: { name: 'Rempart', desc: '−50 % de dégâts subis (−30 % avec Rempart vengeur), zone de contrôle élargie.', color: '#9ad0ff', good: true },
   garde: { name: 'Gardé', desc: 'Le Guerrier prend les coups à sa place.', color: '#9ad0ff', good: true },
   grace: { name: 'Grâce différée', desc: 'Sera soigné au début de son prochain tour.', color: '#fff2b3', good: true },
   vulnerable: { name: 'Vulnérable', desc: '+50 % de dégâts subis (Rupture).', color: '#ff3df0', good: false },
+  esquive: { name: 'Esquive', desc: 'Évite la prochaine attaque au corps à corps.', color: '#c4a5ff', good: true },
   enrage: { name: 'Rage', desc: '+50 % de dégâts infligés.', color: '#ff2a00', good: true },
 };

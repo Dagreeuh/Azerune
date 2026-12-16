@@ -198,7 +198,8 @@ export class Hud {
       re.innerHTML = `<div class="re-label">Réaction armée</div>` + u.reactions.map((id, i) => {
         const r = REACTIONS[id];
         const cd = u.cooldowns[id] ?? 0;
-        const off = cd > 0 || (r.cost && (u.resource?.cur ?? 0) < r.cost) || u.statuses.some(s => s.id === 'gele');
+        const rc = this.b.reactionCost(u, r);
+        const off = cd > 0 || (rc && (u.resource?.cur ?? 0) < rc) || u.statuses.some(s => s.id === 'gele');
         return `<button class="reaction ${u.armed === id ? 'armed' : ''} ${off || this.locked ? 'off' : ''}" data-re="${id}" data-tip="${esc(`<b>${r.name}</b><br>${r.desc}${this.modNotes(u, id)}<br><small>Se déclenche automatiquement pendant le tour adverse. Une seule réaction par tour.</small>`)}">
           <span class="key">${i === 0 ? 'Q' : 'E'}</span>${esc(r.name)}${cd > 0 ? ` <span class="cd">${cd}</span>` : ''}</button>`;
       }).join('');
@@ -224,6 +225,12 @@ export class Hud {
       else if (c === 'speed') this.act.toggleSpeed();
       else if (c === 'menu') this.act.menu();
     });
+  }
+
+  /** Description d'un talent : le gain, puis le prix sur sa propre ligne. */
+  private talentDesc(desc: string): string {
+    const [gain, price] = desc.split(' Prix : ');
+    return `<small>${esc(gain)}</small>${price ? `<small class="tal-price">Prix : ${esc(price)}</small>` : ''}`;
   }
 
   /** Talents et objets légendaires qui modifient une capacité. */
@@ -347,9 +354,9 @@ export class Hud {
     const st = this.heroStats(kind, eq);
     const stat = (label: string, v: string | number, tip: string) => `<div class="st" data-tip="${esc(tip)}"><span>${label}</span><b>${v}</b></div>`;
     const bag = p.items.filter(i => i.cls === kind && !isEquipped(p, i)).sort((a, b) => b.ilvl - a.ilvl);
-    const talents = TALENTS[kind].map((rank, ri) => `<div class="tal-rank"><div class="tal-label">Rang ${ri + 1}</div>${rank.map(t => {
+    const talents = TALENTS[kind].map((rank, ri) => `<div class="tal-rank"><div class="tal-label">Rang ${ri + 1} — ${['Ressource', 'Contrôle ou protection', 'Cible unique ou groupe'][ri]}</div>${rank.map(t => {
       const on = p.talents[kind][ri] === t.id;
-      return `<button class="tal ${on ? 'on' : ''}" data-tal="${ri}:${t.id}"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small><em>Modifie : ${esc(ABILITIES[t.ability]?.name ?? REACTIONS[t.ability]?.name ?? '')}</em></button>`;
+      return `<button class="tal ${on ? 'on' : ''}" data-tal="${ri}:${t.id}"><b>${esc(t.name)}</b>${this.talentDesc(t.desc)}<em>Modifie : ${esc(ABILITIES[t.ability]?.name ?? REACTIONS[t.ability]?.name ?? '')}</em></button>`;
     }).join('')}</div>`).join('');
     o.innerHTML = `<div class="menu champ">
       <h1>Champions</h1>
