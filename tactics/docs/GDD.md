@@ -200,6 +200,7 @@
   - **La Forgeronne** (groupe scindé) : tous les 4 tours, un Soufflet apparaît de l'autre côté de l'arène ; tant qu'il vit, la Forgeronne gagne +15 % de dégâts par cumul.
   - **L'Avatar du Brasier** (pression de soin) : Pouls du Brasier (dégâts de groupe croissants) ; Effondrement à 60 % et 30 % (à casser par la Rupture) ; reprend une marque du Geôlier et le Soufflet.
   - Arène **14×12** ; objectif 20 à 25 tours de boss ; **Rage au 25ᵉ tour** du boss.
+  - Récompenses : Geôlier et Forgeronne 1 objet niv. 118 et 60 Or chacun ; Avatar 2 objets niv. 121, 150 Or, 15 % de chance de légendaire (légendaires existants). Rareté comme l'Héroïque actuel. Entretien 5 Or par bot et par boss ; renforts gratuits. Pas de verrou, accès libre.
 - ✅ **Difficulté au choix** : Normal / Héroïque.
 - 🟡 Calibrage actuel (avec talents et équipement) : ennemis à **90 %** en Normal, **114 %** en Héroïque.
 - ✅ Mythique+ : le chrono devient une **limite de tours** sur tout le donjon ; une mort coûte des tours.
