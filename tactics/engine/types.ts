@@ -2,6 +2,7 @@
 
 export interface Pos { x: number; y: number }
 export type Team = 'hero' | 'enemy';
+export type Difficulty = 'normal' | 'heroique';
 export type Tier = 'R' | 'N' | 'L';
 export type ResourceKind = 'rage' | 'mana' | 'combo' | 'concentration';
 export type UnitState = 'alive' | 'downed' | 'dead';
@@ -145,6 +146,7 @@ export interface BattleState {
   outcome: 'ongoing' | 'victory' | 'defeat';
   turn: number;            // nombre total de tours joués
   seq: number;
+  difficulty: Difficulty;
 }
 
 export type BattleEvent =

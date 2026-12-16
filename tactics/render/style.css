@@ -142,6 +142,9 @@ button { font-family: inherit; font-variant-ligatures: none; color: inherit; cur
 .card:hover { border-color: #ffb347; background: #3a2547; }
 .card b { font-size: 18px; color: #ffd9a8; }
 .card span { font-size: 13px; color: var(--muted); }
+.diff { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; color: var(--muted); }
+.diff-btn { padding: 6px 14px; border: 2px solid var(--edge-hi); background: #2a1d36; font-size: 14px; }
+.diff-btn.on { border-color: #ffb347; background: #5c3a12; color: #ffe0b0; }
 .rules h3 { margin: 4px 0; color: var(--gold); }
 .rules ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: #d8cde6; }
 .end.victory h1 { color: #ffe45c; }

@@ -46,7 +46,7 @@
   - **Provoqué** : doit cibler le tank.
   - **Interrompu** : incantation annulée, recule sur la frise.
   - **Affaibli** : inflige moins de dégâts.
-  - **Protégé** (allié) : bouclier absorbant ; s'il est brisé, le Prêtre récupère de la mana.
+  - **Protégé** (allié) : bouclier absorbant ; les boucliers du Prêtre lui rendent de la Mana selon les dégâts absorbés.
   - Maximum **un contrôle fort** (Gelé ou Interrompu) actif par cible.
 - ✅ **Jauge de Rupture** (boss) : les contrôles remplissent la jauge au lieu de s'appliquer ; pleine → boss **Vulnérable** 1 tour (dégâts subis augmentés, incantation annulée), puis remise à zéro.
 - ✅ Terrain v1 **minimal** : obstacles (bloquent déplacement et ligne de vue) + zones dangereuses. Couvert en réserve ; pas de hauteur.
@@ -65,7 +65,7 @@
   - Rempart (L, 3 Rage) : −50 % dégâts subis, zone de contrôle rayon 2.
   - Réactions : Interposition · Heurt interruptif (contact).
 
-  **Prêtre de prévention** (soigneur) — *Mana : réserve fixe, récupérée quand un bouclier est brisé.*
+  **Prêtre de prévention** (soigneur) — *Mana : réserve de 100, récupérée selon les dégâts absorbés par ses boucliers (1 Mana pour 8 dégâts).*
   - Égide (N) : Protégé.
   - Sentence (N) : dégâts + soin de l'allié le plus blessé à portée.
   - Grâce différée (L) : gros soin au début du prochain tour de l'allié.
@@ -114,6 +114,7 @@
 ## 7. Contenu
 
 - ✅ Fin de jeu : **raids** et **donjons Mythique+** (difficulté croissante, affixes).
+- ✅ **Difficulté au choix** : Normal (ennemis −20 % de PV et de dégâts) / Héroïque (pleine puissance). Base des futurs paliers du Mythique+.
 - ✅ Mythique+ : le chrono devient une **limite de tours** sur tout le donjon ; une mort coûte des tours.
 - ❓ Campagne / progression avant la fin de jeu.
 

@@ -10,6 +10,7 @@ scene.onReady = () => {
   const ctrl = new Controller(scene);
   const params = new URLSearchParams(location.search);
   const enc = params.get('combat');
+  if (params.get('difficulte') === 'heroique') ctrl.hud.difficulty = 'heroique';
   if (enc) ctrl.start(enc);
   else ctrl.hud.showMenu();
   (window as unknown as { ctrl: Controller }).ctrl = ctrl;

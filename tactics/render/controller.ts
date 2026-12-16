@@ -38,7 +38,7 @@ export class Controller {
 
   start(id: string) {
     this.hud.hideOverlay();
-    this.b = Battle.create(ENCOUNTERS[id], (Date.now() % 1_000_000) + 1);
+    this.b = Battle.create(ENCOUNTERS[id], (Date.now() % 1_000_000) + 1, this.hud.difficulty);
     this.scene.build(this.b);
     this.hud.setup(this.b);
     this.mode = { kind: 'none' };

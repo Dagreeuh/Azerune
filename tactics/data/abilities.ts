@@ -7,7 +7,7 @@ export const K = {
   frappe: 0.9, entaille: 0.4, saignementParCumul: 0.15, executionParPC: 0.45, executionParSaignement: 0.35,
   trait: 0.8, onde: 0.3, eclat: 0.9, eclatEclats: 0.5, tempete: 0.7, greleTick: 0.2,
   coupSec: 0.3, soinUrgence: 1.2, egideReflexe: 0.8, carapace: 0.8,
-  reviveHp: 0.3,
+  reviveHp: 0.3, degatsParMana: 8,
   // ennemis
   coup: 1.0, coupLourd: 1.8, dague: 1.1, bouleDeFeu: 1.4, feuAuSol: 25, soinSombre: 1.2, voile: 0.8, traitCendre: 0.6,
   balayage: 1.6, embrasement: 1.0, frappeBoss: 1.3, eruption: 1.8,
@@ -21,7 +21,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   bond: { id: 'bond', name: 'Bond protecteur', desc: "Saute auprès d'un allié et le garde : vous prenez ses coups jusqu'à votre prochain tour.", tier: 'R', cd: 3, range: 4, target: 'ally', los: false, icon: 'leap' },
   rempart: { id: 'rempart', name: 'Rempart', desc: '−50 % de dégâts subis et zone de contrôle de rayon 2 jusqu’à la fin de votre prochain tour.', tier: 'L', cost: 3, range: 0, target: 'self', icon: 'wall' },
   // — Prêtre de prévention —
-  egide: { id: 'egide', name: 'Égide', desc: 'Bouclier sur un allié (3 tours). Brisé : vous récupérez 8 Mana.', tier: 'N', cost: 15, range: 4, target: 'allyOrSelf', icon: 'aegis' },
+  egide: { id: 'egide', name: 'Égide', desc: 'Bouclier sur un allié (3 tours). Rend 1 Mana pour 8 dégâts absorbés.', tier: 'N', cost: 15, range: 4, target: 'allyOrSelf', icon: 'aegis' },
   sentence: { id: 'sentence', name: 'Sentence', desc: "Dégâts ; soigne l'allié le plus blessé à 4 cases ou moins.", tier: 'N', cost: 0, range: 4, target: 'enemy', icon: 'sun' },
   grace: { id: 'grace', name: 'Grâce différée', desc: 'Gros soin au début du prochain tour de l’allié.', tier: 'L', cost: 20, range: 4, target: 'allyOrSelf', icon: 'grace' },
   fletrissure: { id: 'fletrissure', name: 'Flétrissure', desc: 'Affaibli (2 tours) : la cible inflige −30 % de dégâts.', tier: 'N', cost: 8, range: 4, target: 'enemy', icon: 'wither' },

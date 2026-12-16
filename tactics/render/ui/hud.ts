@@ -2,7 +2,8 @@ import { ABILITIES, REACTIONS, TIME_COST } from '../../data/abilities';
 import { ENCOUNTERS } from '../../data/encounters';
 import { STATUS_INFO } from '../../data/statuses';
 import type { Battle } from '../../engine/battle';
-import type { BattleEvent, Unit } from '../../engine/types';
+import { DIFFICULTY } from '../../engine/battle';
+import type { BattleEvent, Difficulty, Unit } from '../../engine/types';
 import { PORTRAITS } from '../sprites';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -37,6 +38,7 @@ export class Hud {
   locked = false;
   auto = false;
   speed = 1;
+  difficulty: Difficulty = 'normal';
   private logLines: string[] = [];
 
   constructor(private act: HudActions) {
@@ -259,6 +261,10 @@ export class Hud {
     o.className = 'show';
     o.innerHTML = `<div class="menu">
       <h1>Prototype tactique</h1><div class="sub">Culte du feu — deux combats pour tester les mécaniques</div>
+      <div class="diff">Difficulté :
+        <button class="diff-btn ${this.difficulty === 'normal' ? 'on' : ''}" data-diff="normal" data-tip="Ennemis −20 % de PV et de dégâts. Pour découvrir le jeu.">Normal</button>
+        <button class="diff-btn ${this.difficulty === 'heroique' ? 'on' : ''}" data-diff="heroique" data-tip="Ennemis à pleine puissance. Pour les groupes rodés.">Héroïque</button>
+      </div>
       <div class="cards">${Object.values(ENCOUNTERS).map(e => `<button class="card" data-enc="${e.id}"><b>${esc(e.name)}</b><span>${esc(e.subtitle)}</span></button>`).join('')}</div>
       <div class="rules">
         <h3>Comment jouer</h3>
@@ -273,6 +279,7 @@ export class Hud {
         </ul>
       </div></div>`;
     o.querySelectorAll<HTMLElement>('[data-enc]').forEach(el => el.onclick = () => this.act.startEncounter(el.dataset.enc!));
+    o.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { this.difficulty = el.dataset.diff as Difficulty; this.showMenu(); });
   }
 
   showEnd(outcome: 'victory' | 'defeat') {
@@ -281,7 +288,7 @@ export class Hud {
     const id = this.b.s.encounterId;
     o.innerHTML = `<div class="menu end ${outcome}">
       <h1>${outcome === 'victory' ? 'Victoire' : 'Défaite'}</h1>
-      <div class="sub">${outcome === 'victory' ? `Combat remporté en ${this.b.s.turn} tours.` : 'Votre groupe est tombé. Adaptez votre stratégie !'}</div>
+      <div class="sub">${outcome === 'victory' ? `Combat remporté en ${this.b.s.turn} tours` : 'Votre groupe est tombé. Adaptez votre stratégie'} — difficulté ${DIFFICULTY[this.b.s.difficulty].name}.</div>
       <div class="cards"><button class="card" data-enc="${id}"><b>Rejouer</b></button><button class="card" data-menu="1"><b>Menu</b></button></div></div>`;
     o.querySelector<HTMLElement>('[data-enc]')!.onclick = () => this.act.startEncounter(id);
     o.querySelector<HTMLElement>('[data-menu]')!.onclick = () => this.act.menu();

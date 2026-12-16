@@ -4,8 +4,13 @@ import { STATUS_INFO } from '../data/statuses';
 import { planIntent, runAI } from './ai';
 import { DIRS, areaCells, dist, eq, hasLos, idx, inBounds, isBlocked, opposite, reachable, unitAt } from './grid';
 import type {
-  AbilityDef, BattleEvent, BattleState, EncounterDef, Pos, PreviewEntry, StatusId, Tier, Unit, Zone,
+  AbilityDef, BattleEvent, BattleState, Difficulty, EncounterDef, Pos, PreviewEntry, StatusId, Tier, Unit, Zone,
 } from './types';
+
+export const DIFFICULTY: Record<Difficulty, { name: string; enemy: number }> = {
+  normal: { name: 'Normal', enemy: 0.8 },
+  heroique: { name: 'Héroïque', enemy: 1 },
+};
 
 const TIER_RANK: Record<Tier, number> = { R: 0, N: 1, L: 2 };
 const INTERRUPTS = ['heurtInterruptif', 'coupSec', 'dissipation'];
@@ -25,7 +30,7 @@ export class Battle {
   constructor(state: BattleState) { this.s = state; }
 
   // ───────────────────────── création ─────────────────────────
-  static create(enc: EncounterDef, seed = 1): Battle {
+  static create(enc: EncounterDef, seed = 1, difficulty: Difficulty = 'normal'): Battle {
     const blocked: boolean[] = [];
     const braziers: Pos[] = [];
     for (let y = 0; y < enc.height; y++) for (let x = 0; x < enc.width; x++) {
@@ -36,7 +41,7 @@ export class Battle {
     const s: BattleState = {
       encounterId: enc.id, width: enc.width, height: enc.height, blocked, braziers,
       units: [], zones: [], time: 0, currentId: null, momentum: 0, rng: seed >>> 0 || 1,
-      outcome: 'ongoing', turn: 0, seq: 0,
+      outcome: 'ongoing', turn: 0, seq: 0, difficulty,
     };
     const b = new Battle(s);
     for (const [kind, pos] of Object.entries(enc.heroes)) b.spawn(kind, pos, kind);
@@ -51,9 +56,11 @@ export class Battle {
 
   spawn(kind: string, pos: Pos, id: string, nextAt?: number): Unit {
     const t = TEMPLATES[kind];
+    const f = t.team === 'enemy' ? DIFFICULTY[this.s.difficulty].enemy : 1;
+    const scale = (v: number) => Math.round(v * f);
     const u: Unit = {
       id, name: t.name, team: t.team, kind, role: t.role, pos: { ...pos },
-      hp: t.hp, maxHp: t.hp, power: t.power, armor: t.armor, move: t.move,
+      hp: scale(t.hp), maxHp: scale(t.hp), power: scale(t.power), armor: t.armor, move: t.move,
       crit: t.crit ?? 0, haste: t.haste ?? 0, mastery: t.mastery ?? 0, versa: t.versa ?? 0, speed: t.speed ?? 1,
       resource: t.resource ? { kind: t.resource.kind, cur: t.resource.start, max: t.resource.max } : undefined,
       abilities: [...t.abilities], reactions: [...(t.reactions ?? [])], cooldowns: {}, statuses: [],
@@ -678,10 +685,14 @@ export class Battle {
       absorbed = Math.min(sh.value!, amount);
       sh.value! -= absorbed;
       amount -= absorbed;
-      if (sh.value! <= 0) {
-        this.removeStatus(tgt, 'protege');
-        const owner = this.unit(sh.sourceId);
-        if (owner && owner.resource?.kind === 'mana' && owner.state === 'alive') this.gainResource(owner, 8);
+      if (sh.value! <= 0) this.removeStatus(tgt, 'protege');
+      // le Prêtre récupère de la Mana selon les dégâts absorbés par ses boucliers
+      const owner = this.unit(sh.sourceId);
+      if (owner && owner.resource?.kind === 'mana' && owner.state === 'alive' && absorbed > 0) {
+        const pool = (owner.aiState.manaFrac ?? 0) + absorbed;
+        const gain = Math.floor(pool / K.degatsParMana);
+        owner.aiState.manaFrac = pool - gain * K.degatsParMana;
+        if (gain) this.gainResource(owner, gain);
       }
     }
     tgt.hp = Math.max(0, tgt.hp - amount);

@@ -3,6 +3,7 @@ import { ABILITIES } from '../data/abilities';
 import { Battle } from '../engine/battle';
 import type { EncounterDef, Pos } from '../engine/types';
 import { simulate } from '../sim/simulate';
+import { ENCOUNTERS } from '../data/encounters';
 
 /** Petite arène vide 8×8 avec les unités demandées. */
 function arena(heroes: Record<string, Pos>, enemies: { kind: string; pos: Pos }[]): Battle {
@@ -144,5 +145,25 @@ describe('frise et déterminisme', () => {
     for (const id of ['avantPoste', 'gardienne']) {
       for (const seed of [1, 2, 3]) expect(simulate(id, seed).outcome).not.toBe('ongoing');
     }
+  });
+});
+
+describe('Mana et difficulté', () => {
+  it('Le Prêtre récupère 1 Mana pour 8 dégâts absorbés par ses boucliers', () => {
+    const b = arena({ pretre: { x: 1, y: 1 }, guerrier: { x: 2, y: 1 } }, [{ kind: 'brute', pos: { x: 6, y: 6 } }]);
+    const p = b.unit('pretre')!;
+    const w = b.unit('guerrier')!;
+    p.resource!.cur = 50;
+    b.shield(p, w, 100);
+    b.hit(null, w, 0, { raw: 200, noCrit: true });
+    expect(p.resource!.cur).toBe(50 + Math.floor(100 / 8));
+  });
+
+  it('En Normal, les ennemis ont 20 % de PV et de puissance en moins', () => {
+    const n = Battle.create(ENCOUNTERS.avantPoste, 1, 'normal').unit('brute-1')!;
+    const h = Battle.create(ENCOUNTERS.avantPoste, 1, 'heroique').unit('brute-1')!;
+    expect(n.maxHp).toBe(Math.round(h.maxHp * 0.8));
+    expect(n.power).toBe(Math.round(h.power * 0.8));
+    expect(Battle.create(ENCOUNTERS.avantPoste, 1, 'normal').unit('guerrier')!.maxHp).toBe(Battle.create(ENCOUNTERS.avantPoste, 1, 'heroique').unit('guerrier')!.maxHp);
   });
 });
