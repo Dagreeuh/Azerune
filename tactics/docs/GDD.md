@@ -112,6 +112,16 @@
   - Réactions : Bond arrière (frappé en mêlée → recule de 2 cases, l'attaquant est Ralenti) · Tir de couverture (ennemi arrivant au contact d'un allié → Tir visé gratuit −50 %).
   - Maîtrise : dégâts de la première attaque après un changement de portée.
 
+  **Druide du Renouveau** (soigneur, cuir) — *Sève (max 5) : +1 à chaque floraison.*
+  - Nouvel état allié **Régénération** : soin par tour pendant 3 tours ; arrivée à terme sans être consommée → **floraison**.
+  - Bourgeon (N) : Régénération, portée 4 ; à la floraison, saute une fois sur l'allié adjacent le plus blessé.
+  - Sève vive (N) : soin direct moyen, ×1,5 si la cible a une Régénération.
+  - Ronces (N, CD 3) : zone 3×3 portée 4, 2 tours ; un ennemi qui y entre ou y commence son tour est Ralenti et subit de petits dégâts.
+  - Éclosion (R, 2 Sève) : consomme la Régénération d'un allié → soin immédiat du reste +20 %.
+  - Bosquet (L, 4 Sève, CD long) : Régénération sur les alliés à 2 cases ou moins d'une case.
+  - Réactions : Peau d'écorce (allié à portée attaqué → −30 % sur ce coup, CD 3) · Renaissance (relève à distance, portée 4, une fois par combat).
+  - Maîtrise : Régénérations plus fortes sur les alliés sous 50 %.
+
 - ✅ Personnalisation : **talents qui modifient les capacités** (barre de capacités fixe par spé).
 - ✅ Structure : **3 rangs de 2 choix** par spé ; modifiables hors combat ; tous ouverts dans le prototype (déblocage par niveau plus tard).
 - ✅ Principe des choix (approche C) : **chaque talent a un gain et un prix**, et chaque rang oppose deux situations, pour que le bon choix dépende du combat :
