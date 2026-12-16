@@ -164,6 +164,8 @@ export interface EncounterDef {
   heroes: Record<string, Pos>;
   enemies: { kind: string; pos: Pos }[];
   summonPoints?: Pos[];
+  /** Relèvements permis pour tout le groupe (Relever, Renaissance) ; illimité si absent. */
+  revives?: number;
   boss?: boolean;
 }
 

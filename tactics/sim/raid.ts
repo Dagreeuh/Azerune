@@ -1,5 +1,5 @@
 // Simulateur du raid : chaque boss joué au pilote automatique par 3 groupes de 6 types.
-// Usage : npm run raid -- [boss|all] [budget d'équipement] [essais par groupe] [renforts : druide,chasseur] [relèvements par boss]
+// Usage : npm run raid -- [boss|all] [budget d'équipement] [essais par groupe] [renforts : druide,chasseur] [relèvements par boss : 3 par défaut, -1 = illimité]
 //   budget : niveau moyen × rareté de l'équipement du champion (100 = départ, ≈133 pour un champion niv. 115).
 import { botItems } from '../data/items';
 import { RAID_BOSSES, RENFORT_SCALE } from '../data/raid';
@@ -29,7 +29,7 @@ for (const enc of RAID_BOSSES.filter(e => boss === 'all' || e.id === boss)) {
       if (k !== main) lo[k].scale = renforts.includes(k) ? RENFORT_SCALE : BOT_SCALE;
     }
     const b = Battle.create(enc, seed, 'normal', lo, undefined, party);
-    if (revives !== undefined) b.s.revivesLeft = revives;
+    if (revives !== undefined) b.s.revivesLeft = revives < 0 ? undefined : revives;
     b.start();
     for (let g = 0; g < 800 && b.s.outcome === 'ongoing'; g++) playHeroTurn(b);
     const won = b.s.outcome === 'victory';

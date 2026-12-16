@@ -202,7 +202,7 @@
   - Arène **14×12** ; objectif 20 à 25 tours de boss ; **Rage au 25ᵉ tour** du boss.
   - Récompenses : Geôlier et Forgeronne 1 objet niv. 118 et 60 Or chacun ; Avatar 2 objets niv. 121, 150 Or, 15 % de chance de légendaire (légendaires existants). Rareté comme l'Héroïque actuel. Entretien 5 Or par bot et par boss ; renforts gratuits. Pas de verrou, accès libre.
   - ✅ Écran du groupe de raid : renforts choisis librement parmi les classes absentes, étiquetés « Renfort −20 % » ; calibrage visé : un champion niv. ~115 avec ses bots gagne chaque boss 2 fois sur 3 au pilote automatique.
-- 🟡 Règles et nombres précisés à l'implémentation (à valider) :
+- ✅ Règles et nombres précisés à l'implémentation :
   - Jauge de **Rupture des boss de raid : 150** (au lieu de 100) : à 6 héros, une jauge de 100 cassait 5 fois par combat.
   - Cycles : **Geôlier** Fouet, Chaîne, Fouet, Fouet, Marque ; **Forgeronne** Marteau, Escarbilles (croix autour de la cible, 1 tour d'incantation), Marteau, Marteau ; **Avatar** Poing, Pouls, Chaîne, Poing, Pouls, Marque, et un Soufflet tous les 6 tours.
   - **Chaîne brûlante** : incantation d'1 tour annoncée, vise le héros le plus éloigné du boss et le suit ; zone 3×3 autour de lui. **Marque d'isolement** : vise le héros qui a le plus d'alliés à 2 cases ; elle brûle à la fin de son prochain tour.
@@ -210,7 +210,8 @@
   - **Effondrement** : 2 tours d'incantation, frappe toute la salle ; une interruption ne l'annule pas (+40 de Rupture comme sur tout boss), seule la Rupture complète le casse.
   - L'entretien des bots est dû **à chaque tentative** de boss (victoire ou échec). Quitter le raid garde le butin déjà gagné.
   - Statistiques de base (Normal ×0,9 en jeu) : Geôlier 14 500 PV, puissance 420 ; Forgeronne 11 000 PV, puissance 270 ; Avatar 12 500 PV, puissance 120 (ses dégâts viennent du Pouls et de l'Effondrement).
-- ❓ Proposition : **relèvements limités en raid (3 par boss pour tout le groupe, Relever et Renaissance compris)**. Sans limite, un soigneur relève aussitôt chaque héros tombé : contre le Geôlier et la Forgeronne le groupe ne peut presque plus perdre (12/12 au simulateur, même à puissance ×4). Les nombres ci-dessus sont calibrés avec cette limite ; elle est prête dans le moteur mais **désactivée** tant qu'elle n'est pas validée.
+- ✅ **Relèvements limités en raid : 3 par boss pour tout le groupe** (Relever et Renaissance compris), affichés à côté du nom du boss. Raison : sans limite, un soigneur relève aussitôt chaque héros tombé et le groupe ne peut presque plus perdre (Geôlier et Forgeronne 12/12 au simulateur, même à puissance ×4).
+- ✅ Calibrage (simulateur, budget d'équipement 133 ≈ champion niv. 115 avec ses bots, 3 groupes types) : Geôlier 8/12, Forgeronne 8/12, Avatar 9/12, 23 à 26 tours de boss. Avec 2 renforts, l'Avatar tombe à 1/12 : il faut s'équiper d'abord.
 - ✅ **Difficulté au choix** : Normal / Héroïque.
 - 🟡 Calibrage actuel (avec talents et équipement) : ennemis à **90 %** en Normal, **114 %** en Héroïque.
 - ✅ Mythique+ : le chrono devient une **limite de tours** sur tout le donjon ; une mort coûte des tours.
@@ -271,7 +272,7 @@
 8. 🟡 Mythique+ : Bastion des Cendres jouable (clé, affixes, limite de tours), en attente de retours
 9. ✅ Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; **Druide du Renouveau** jouable (Régénération, floraison, Sève, Ronces, talents)
 10. ✅ Champion principal et bots : jouable (choix du champion, 3 bots offerts, recrutement, Or, entretien, revente, butin réservé au champion)
-11. 🟡 Raid à 6 : **Cœur du Brasier** jouable (groupe de 6 avec renforts, 3 boss, butin et Or) ; nombres et relèvements limités à valider
+11. ✅ Raid à 6 : **Cœur du Brasier** jouable (groupe de 6 avec renforts, 3 boss, relèvements limités, butin et Or)
 12. Multijoueur asynchrone (champions d'amis recrutés en copie figée)
 
 ### Périmètre du prototype ✅

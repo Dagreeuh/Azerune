@@ -82,7 +82,7 @@ export class Battle {
     const s: BattleState = {
       encounterId: enc.id, width: enc.width, height: enc.height, blocked, braziers,
       units: [], zones: [], time: 0, currentId: null, momentum: 0, rng: seed >>> 0 || 1,
-      outcome: 'ongoing', turn: 0, seq: 0, difficulty: mythic ? 'normal' : difficulty, mythic, downs: 0,
+      outcome: 'ongoing', turn: 0, seq: 0, difficulty: mythic ? 'normal' : difficulty, mythic, downs: 0, revivesLeft: enc.revives,
     };
     const b = new Battle(s);
     for (const [kind, pos] of heroPlacement(enc, party)) b.spawn(kind, pos, kind, undefined, loadouts[kind] ?? defaultLoadout(kind));
@@ -522,7 +522,7 @@ export class Battle {
     if (!u || !this.isHeroTurn()) return false;
     if (id === null) { u.armed = null; return true; }
     if (!u.reactions.includes(id) || this.has(u, 'gele')) return false;
-    if (id === 'renaissance' && u.aiState.renaissance) return false;
+    if (id === 'renaissance' && (u.aiState.renaissance || this.s.revivesLeft === 0)) return false;
     const r = REACTIONS[id];
     if ((u.cooldowns[id] ?? 0) > 0) return false;
     const cost = this.reactionCost(u, r);

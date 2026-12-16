@@ -221,7 +221,7 @@ export class Hud {
     const r = boss.rupture!;
     const cast = boss.cast ? `<span class="boss-cast">⚠ ${esc(ABILITIES[boss.cast.abilityId].name)} — ${boss.cast.turnsLeft} tour(s)</span>` : '';
     el.innerHTML = `
-      <div class="boss-name">${esc(boss.name)} ${boss.statuses.some(s => s.id === 'enrage') ? '<span class="rage">RAGE</span>' : ''} ${cast}</div>
+      <div class="boss-name">${esc(boss.name)} ${boss.statuses.some(s => s.id === 'enrage') ? '<span class="rage">RAGE</span>' : ''} ${cast}${this.b.s.revivesLeft !== undefined ? `<span class="revives" data-tip="Relèvements restants pour ce boss (Relever et Renaissance du Druide)">Relèvements : ${this.b.s.revivesLeft}</span>` : ''}</div>
       <div class="bar hp" data-tip="Points de vie"><div style="width:${(100 * boss.hp) / boss.maxHp}%"></div><span>${boss.hp} / ${boss.maxHp}</span></div>
       <div class="bar rupture" data-tip="<b>Rupture</b><br>Les contrôles (interruption +40, Ralenti +20) remplissent la jauge.<br>Pleine : la Gardienne devient <b>Vulnérable</b> et son incantation est annulée. C’est le seul moyen d’annuler l’<b>Éruption</b>."><div style="width:${(100 * r.cur) / r.max}%"></div><span>Rupture ${r.cur}/${r.max}</span></div>`;
   }

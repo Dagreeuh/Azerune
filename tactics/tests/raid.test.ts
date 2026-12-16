@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ABILITIES, K } from '../data/abilities';
 import { BOT_UPKEEP } from '../data/economy';
 import { defaultLoadout } from '../data/items';
-import { RAID_BOSSES, RAID_REWARDS, RENFORT_SCALE } from '../data/raid';
+import { RAID_BOSSES, RAID_REVIVES, RAID_REWARDS, RENFORT_SCALE } from '../data/raid';
 import { planIntent } from '../engine/ai';
 import { Battle } from '../engine/battle';
 import type { EncounterDef, Pos } from '../engine/types';
@@ -118,13 +118,32 @@ describe('Raid : Cœur du Brasier', () => {
     expect(a.intent?.abilityId).toBe('effondrement');
   });
 
-  it('relèvements limités (support moteur) : plus de Relever à 0', () => {
+  it('3 relèvements par boss, Renaissance comprise', () => {
+    for (const e of RAID_BOSSES) expect(e.revives).toBe(RAID_REVIVES);
+    const b = Battle.create(RAID_BOSSES[0], 1, 'normal', {}, undefined, ['guerrier', 'pretre', 'druide', 'voleur', 'mage', 'chasseur']);
+    expect(b.s.revivesLeft).toBe(3);
+    const d = b.unit('druide')!;
+    b.s.currentId = d.id;
+    expect(b.armReaction('renaissance')).toBe(true);
+    const v = b.unit('voleur')!;
+    v.pos = { x: d.pos.x + 1, y: d.pos.y };
+    b.hit(null, v, 0, { raw: 99999 });
+    expect(v.state).toBe('alive');
+    expect(b.s.revivesLeft).toBe(2);
+    b.s.revivesLeft = 0;
+    d.aiState.renaissance = 0;
+    expect(b.armReaction('renaissance')).toBe(false);
+    expect(Battle.create(RAID_BOSSES[0], 1, 'normal', {}).s.revivesLeft).toBe(3);
+  });
+
+  it('relèvements épuisés : plus de Relever', () => {
     const b = arena({ guerrier: { x: 7, y: 9 }, pretre: { x: 7, y: 10 } }, 'geolier');
     const g = b.unit('guerrier')!;
     b.hit(null, g, 0, { raw: 99999 });
     const p = b.unit('pretre')!;
     b.s.currentId = p.id;
     expect(b.validTargets(p, 'relever')).toHaveLength(1);
+    expect(b.s.revivesLeft).toBeUndefined();
     b.s.revivesLeft = 0;
     expect(b.validTargets(p, 'relever')).toHaveLength(0);
   });

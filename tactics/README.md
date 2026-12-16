@@ -18,7 +18,7 @@ Champion et bots : au premier lancement, on choisit son **champion principal** (
 
 Mythique+ : carte **Bastion des Cendres** du menu (3 salles à la suite, limite de tours, affixes ; la clé monte ou descend selon le temps).
 
-Raid à 6 : carte **Cœur du Brasier** du menu (le Geôlier écarlate, la Forgeronne, l'Avatar du Brasier à la suite). Le groupe compte le champion, ses bots et, tant qu'on a moins de 5 bots, des **renforts temporaires** gratuits à −20 %. Un échec fait recommencer le boss en cours.
+Raid à 6 : carte **Cœur du Brasier** du menu (le Geôlier écarlate, la Forgeronne, l'Avatar du Brasier à la suite). Le groupe compte le champion, ses bots et, tant qu'on a moins de 5 bots, des **renforts temporaires** gratuits à −20 %. Un échec fait recommencer le boss en cours ; 3 relèvements par boss pour tout le groupe.
 
 Talents, équipement, sac et revente : bouton **Champions** du menu. Chaque victoire donne de l'Or (moins l'entretien des bots) et du butin réservé au champion ; le profil est conservé dans le navigateur (`localStorage`).
 
@@ -39,7 +39,7 @@ Talents, équipement, sac et revente : bouton **Champions** du menu. Chaque vict
 npm test                          # tests du moteur
 npm run sim -- gardienne 50 heroique a guerrier,pretre,chasseur,mage voleur   # simulateur : rencontre, nombre, difficulté, talents (none|a|b|each), groupe, champion (facultatif : les autres jouent en bots)
 npm run mythic -- 2 8 garnison   # Mythique+ simulé : niveau, nombre de clés, affixes
-npm run raid -- all 133 4         # raid simulé : boss, budget d'équipement, essais par groupe, [renforts], [relèvements par boss]
+npm run raid -- all 133 4         # raid simulé : boss, budget d'équipement, essais par groupe, [renforts], [relèvements par boss : 3, -1 = illimité]
 npm run build                     # build de production dans dist/
 ```
 

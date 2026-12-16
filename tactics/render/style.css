@@ -296,3 +296,4 @@ button { font-family: inherit; font-variant-ligatures: none; color: inherit; cur
 .raid-steps .done { border-color: #5df08a; color: #c8f7d6; }
 .raid-steps .cur { border-color: #ffb347; color: #ffe0b0; }
 .key-go { white-space: nowrap; }
+.boss-name .revives { float: right; color: #5df08a; font-size: 13px; }

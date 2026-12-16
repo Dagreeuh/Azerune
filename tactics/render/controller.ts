@@ -247,6 +247,7 @@ export class Controller {
     if (this.mode.kind === 'ability' && this.mode.id === id) { this.cancel(); return; }
     const d = ABILITIES[id];
     if (d.target === 'self') { this.run(() => this.b.useAbility(id, u.pos)); return; }
+    if (d.target === 'downedAlly' && this.b.s.revivesLeft === 0) { this.hud.toast('Plus aucun relèvement pour ce boss'); return; }
     if (!this.b.validTargets(u, id).length) { this.hud.toast('Aucune cible à portée'); return; }
     this.mode = { kind: 'ability', id };
     this.hud.selected = id;
