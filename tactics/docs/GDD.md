@@ -240,6 +240,9 @@
 7. ✅ Talents et équipement : jouables dans le prototype (écran Champions, butin)
 8. 🟡 Mythique+ : Bastion des Cendres jouable (clé, affixes, limite de tours), en attente de retours
 9. ✅ Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; **Druide du Renouveau** jouable (Régénération, floraison, Sève, Ronces, talents)
+10. 🟡 Champion principal et bots (en conception)
+11. Raid à 6
+12. Multijoueur asynchrone (champions d'amis recrutés en copie figée)
 
 ### Périmètre du prototype ✅
 
