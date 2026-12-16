@@ -136,6 +136,16 @@
   - Maîtrise : Régénérations plus fortes sur les alliés sous 50 %.
   - ✅ Règles précisées au prototypage : la Régénération soigne au début du tour du porteur et fleurit juste après son dernier soin ; « adjacent » compte les diagonales, comme pour les totems ; la Régénération qui a sauté fleurit (+1 Sève) sans sauter de nouveau ; Floraison concentrée = 2 soins de Régénération, seulement pour le Bourgeon ; Bosquet : losange à 2 cases (distance comme la Chaîne de soins), sans propagation ; Ronces : un ennemi qui entre dans la zone n'est touché qu'une fois par déplacement, et sur le boss le Ralenti donne +20 de Rupture ; Ronces étouffantes interrompent un ennemi qui **commence** une incantation dans la zone (boss : +40 de Rupture) ; Peau d'écorce protège aussi le Druide ; Renaissance relève l'allié dès qu'il tombe et ne compte pas comme une mise à terre en Mythique+ ; les soins du Druide ne visent ni le Fauve ni les totems.
 
+- ✅ **Paladin Gardien** (2ᵉ tank, soutien par auras, plaque) — *Zèle (max 5) : au début de son tour, +1 par allié dans son aura, 2 au maximum par tour.*
+  - Auras (une active, carré 5×5 centré sur le Paladin, lui compris) : **Rempart** −10 % de dégâts subis ; **Ardeur** +10 % de dégâts et de soins. Changer d'aura : ordre gratuit, une fois par tour.
+  - Marteau béni (N) : dégâts au contact, le Paladin se soigne de 30 % des dégâts.
+  - Bouclier lancé (N, CD 2, portée 4) : dégâts + Provoqué, rebondit sur un 2ᵉ ennemi à 2 cases ou moins (Provoqué aussi).
+  - Sol sacré (N, CD 3) : zone 3×3 autour du Paladin, 2 tours ; dégâts aux ennemis qui y commencent leur tour.
+  - Serment de garde (R, 3 Zèle) : Protégé sur les alliés de l'aura.
+  - Rayonnement (L, 5 Zèle) : 2 tours, effet d'aura ×2, rayon 3, Paladin −30 % de dégâts subis.
+  - Réactions : Sacrifice (allié de l'aura visé par une attaque télégraphiée → le Paladin encaisse 50 %, CD 3) · Coup de pommeau (interruption au contact).
+  - Maîtrise : puissance des auras. Case de départ : celle du Guerrier, ou voisine si les deux tanks sont là.
+
 - ✅ Talents des nouvelles classes (gain · *prix*) :
 
   | Spé | Rang 1 | Rang 2 | Rang 3 |
