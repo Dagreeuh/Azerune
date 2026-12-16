@@ -144,9 +144,9 @@
 
 - ✅ 3 salles à la suite : **Avant-poste**, **Forge** (couloir d'incantateurs), **Gardienne**. Entre deux salles : PV et ressources remis à neuf, talents et équipement modifiables.
 - ✅ Temps : 1 tour = 100 unités de la frise ; **+3 tours** par héros à terre ; groupe vaincu → on **recommence la salle**, temps conservé **+10 tours**.
-- 🟡 Limite : **42 tours** (≈ 1,25 × la médiane du pilote automatique à +2).
+- ✅ Limite : **42 tours** (≈ 1,25 × la médiane du pilote automatique à +2).
 - ✅ Clé de départ **+2** ; **+8 %** de PV et de dégâts des ennemis par niveau. Fin en moins de 80 % du temps : clé **+2** ; dans les temps : **+1** ; hors délai : **−1** (minimum +2). Abandon : −1.
-- 🟡 **Base de la clé : Normal (90 %)** au lieu de l'Héroïque, à valider. Raison : la Gardienne en Héroïque est déjà à la limite du pilote ; avec Garnison ou Tyran (+20 %) par-dessus, le groupe ne passait plus (0 à 2 victoires sur 10 en équipement de départ). Avec la base Normal, l'affixe compris, une clé +2 vaut à peu près l'Héroïque (90 % × 1,2 = 108 %) : 10/10 au simulateur, +4 encore faisable, puis l'équipement prend le relais.
+- ✅ **Base de la clé : Normal (90 %)** au lieu de l'Héroïque. Raison : la Gardienne en Héroïque est déjà à la limite du pilote ; avec Garnison ou Tyran (+20 %) par-dessus, le groupe ne passait plus (0 à 2 victoires sur 10 en équipement de départ). Avec la base Normal, l'affixe compris, une clé +2 vaut à peu près l'Héroïque (90 % × 1,2 = 108 %) : 10/10 au simulateur, +4 encore faisable, puis l'équipement prend le relais.
 - ✅ Affixes : à +2, **Garnison** (ennemis hors boss +20 %) ou **Tyran** (boss +20 %) en alternance ; à +4, +1 affixe tiré parmi **Exaltation** (mort d'un ennemi → +15 % de puissance aux ennemis à 3 cases ou moins, cumulable), **Braises** (mort → feu sur la case et autour, 2 tours), **Ferveur du culte** (ennemis +15 % plus souvent sur la frise) ; à +7, un 2ᵉ affixe tiré.
 - ✅ Butin : **2 objets**, **+1 dans les temps**, niveau d'objet **110 + 2 × niveau**, épiques plus fréquents avec le niveau ; légendaires possibles (15 %).
 - Interface : carte Mythique+ du menu (clé, affixes, record), suivi de la clé dans la colonne de droite (salle, barre des tours avec repère des 80 %, héros à terre, échecs, affixes), écrans entre les salles, d'échec et de fin ; le compteur de dégâts couvre toute la clé.
