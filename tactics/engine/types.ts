@@ -4,7 +4,7 @@ export interface Pos { x: number; y: number }
 export type Team = 'hero' | 'enemy';
 export type Difficulty = 'normal' | 'heroique';
 export type Tier = 'R' | 'N' | 'L';
-export type ResourceKind = 'rage' | 'mana' | 'combo' | 'concentration' | 'traque';
+export type ResourceKind = 'rage' | 'mana' | 'combo' | 'concentration' | 'traque' | 'flux';
 export type UnitState = 'alive' | 'downed' | 'dead';
 
 export type StatusId =
@@ -109,7 +109,8 @@ export interface Unit {
   turnCount: number;
   talents: string[];      // talents choisis (héros)
   perks: string[];        // effets d'objets épiques et légendaires
-  pet?: boolean;          // compagnon : hors frise, agit après son maître
+  pet?: boolean;          // invocation (compagnon, totem) : hors frise, ignorée par l'IA ennemie
+  totem?: boolean;        // totem du Chaman : immobile, pulse au début du tour de son maître
   ownerId?: string;       // maître d'un compagnon
   petId?: string;         // compagnon d'un héros
   lastTargetId?: string;  // dernière cible attaquée (le compagnon la suit)
@@ -215,6 +216,8 @@ export type BattleEvent =
   | { t: 'zoneRemove'; zoneId: string }
   | { t: 'summon'; unitId: string }
   | { t: 'respawn'; unitId: string; pos: Pos; hp: number }
+  | { t: 'pulse'; unitId: string }
+  | { t: 'despawn'; unitId: string }
   | { t: 'enrage'; unitId: string }
   | { t: 'intent'; unitId: string; intent: Intent | null }
   | { t: 'log'; text: string }

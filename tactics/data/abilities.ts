@@ -10,6 +10,7 @@ export const K = {
   reviveHp: 0.3, degatsParMana: 8,
   tirVise: 0.85, taillade: 0.55, harpon: 0.35, assaut: 1.5, assautSaignement: 1.5, morsure: 0.8, couverture: 0.5,
   fauveHp: 0.4, fauvePower: 0.6, fauveRetour: 3,
+  vague: 1.3, chaine: 1.1, chaineRebond: 0.85, horion: 0.7, pulseSoin: 0.35, totemHp: 0.4, totemVie: 3, pierre: 0.15,
   // talents
   sanctuaireSoin: 0.35, sanctuaireReducApaisant: 0.2, bondBouclier: 0.8, riposte: 0.35,
   // ennemis
@@ -50,6 +51,13 @@ export const ABILITIES: Record<string, AbilityDef> = {
   assautSauvage: { id: 'assautSauvage', name: 'Assaut sauvage', desc: 'Gros coup au corps à corps, ×1,5 si la cible saigne.', tier: 'L', cost: 3, range: 1, target: 'enemy', melee: true, icon: 'claw' },
   ordreGarde: { id: 'ordreGarde', name: 'Ordre : garder', desc: 'Ordre gratuit : le Fauve reste auprès de l’allié et attaque ses agresseurs. Sur l’allié déjà gardé : il repart chasser votre cible.', tier: 'R', range: 8, target: 'allyOrSelf', los: false, free: true, icon: 'paw' },
   morsure: { id: 'morsure', name: 'Morsure', desc: 'Attaque du Fauve.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'claw' },
+  // — Chaman des Marées —
+  vagueSoins: { id: 'vagueSoins', name: 'Vague de soins', desc: 'Soin moyen sur un allié.', tier: 'N', range: 4, target: 'allyOrSelf', icon: 'heal' },
+  totemSoin: { id: 'totemSoin', name: 'Totem guérisseur', desc: 'Totem (3 tours) : à chaque pulsation, soigne les alliés à 1 case (diagonales comprises). +1 Flux par pulsation.', tier: 'N', cd: 3, range: 3, target: 'emptyCell', icon: 'totem' },
+  totemEntrave: { id: 'totemEntrave', name: 'Totem d’entrave', desc: 'Totem (3 tours) : à chaque pulsation, Ralentit les ennemis à 1 case (Gelé s’ils l’étaient déjà). +1 Flux par pulsation.', tier: 'N', cd: 4, range: 3, target: 'emptyCell', icon: 'totem' },
+  horion: { id: 'horion', name: 'Horion', desc: 'Dégâts ; vos totems à 2 cases ou moins de la cible pulsent tout de suite.', tier: 'N', range: 4, target: 'enemy', icon: 'bolt' },
+  chaineSoins: { id: 'chaineSoins', name: 'Chaîne de soins', desc: 'Soin qui rebondit sur jusqu’à 3 autres alliés à 2 cases ou moins du précédent (−15 % par rebond).', tier: 'L', cost: 3, range: 4, target: 'allyOrSelf', icon: 'heal' },
+  reflux: { id: 'reflux', name: 'Reflux', desc: 'Fait éclater un de vos totems : 2 pulsations immédiates, puis il disparaît.', tier: 'R', cd: 3, range: 8, target: 'ally', los: false, icon: 'totem' },
   // — Commun —
   relever: { id: 'relever', name: 'Relever', desc: 'Relève un allié à terre adjacent (30 % PV).', tier: 'N', range: 1, target: 'downedAlly', icon: 'hand' },
 
@@ -77,6 +85,8 @@ export const REACTIONS: Record<string, ReactionDef> = {
   dissipation: { id: 'dissipation', name: 'Dissipation', desc: 'Interrompt à distance (6 cases). Recharge 4 tours.', trigger: 'castStart', range: 6, cd: 4, icon: 'interrupt' },
   bondArriere: { id: 'bondArriere', name: 'Bond arrière', desc: 'Frappé au corps à corps : vous reculez de 2 cases après le coup et l’attaquant est Ralenti.', trigger: 'selfAttacked', range: 0, icon: 'dodge' },
   tirCouverture: { id: 'tirCouverture', name: 'Tir de couverture', desc: 'Quand un ennemi arrive au contact d’un allié (5 cases) : Tir visé gratuit à −50 %.', trigger: 'enemyApproach', range: 5, icon: 'bow' },
+  totemSalvateur: { id: 'totemSalvateur', name: 'Totem salvateur', desc: 'Un allié (4 cases) passe sous 30 % de PV : un Totem guérisseur apparaît à côté de lui. Recharge 5 tours.', trigger: 'allyLow', range: 4, cd: 5, icon: 'heal' },
+  cisaille: { id: 'cisaille', name: 'Cisaille', desc: 'Interrompt à distance (3 cases). Recharge 3 tours.', trigger: 'castStart', range: 3, cd: 3, icon: 'interrupt' },
   carapace: { id: 'carapace', name: 'Carapace de glace', desc: 'Bouclier de glace si vous êtes attaqué.', trigger: 'selfAttacked', range: 0, icon: 'ice' },
 };
 

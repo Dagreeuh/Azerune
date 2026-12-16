@@ -101,6 +101,7 @@
   - Reflux (R, CD 3) : fait éclater un totem (2 pulsations immédiates).
   - Réactions : Totem salvateur (allié < 30 % → totem guérisseur à côté, CD long) · Cisaille (interruption portée 3, CD 3).
   - Maîtrise : puissance des pulsations.
+  - 🟡 Règles précisées au prototypage (à valider) : armure de **mailles** ; totems à 40 % des PV du Chaman ; « à 1 case » compte les diagonales (carré 3×3) ; Totem salvateur sans pulsation immédiate ; une pulsation d'entrave sur le boss donne +20 de Rupture au lieu du Ralenti.
 
   **Chasseur de Survie** (DPS hybride distance/mêlée, armure de **mailles**, nouveau type entre cuir et plaque) — *Traque (max 5) : +1 chaque fois que son attaque change de portée (tir ↔ mêlée).*
   - Compagnon **Fauve** : pion à part (≈ 40 % des PV du Chasseur), agit juste après lui sur la dernière cible frappée ; ordre « Garder » un allié ; tombé, il revient après 3 tours ; son attaque compte pour le changement de portée.
@@ -111,7 +112,7 @@
   - Assaut sauvage (L, 3 Traque) : gros coup en mêlée, ×1,5 si la cible saigne.
   - Réactions : Bond arrière (frappé en mêlée → recule de 2 cases, l'attaquant est Ralenti) · Tir de couverture (ennemi arrivant au contact d'un allié → Tir visé gratuit −50 %).
   - Maîtrise : dégâts de la première attaque après un changement de portée.
-  - 🟡 Règle de prototypage : la morsure du Fauve donne +1 Traque si le Chasseur a **tiré** pendant ce tour (elle ne compte pas dans la suite des portées du Chasseur, sinon un Chasseur qui ne fait que tirer gagnerait 2 Traque par tour). L'IA ennemie ne cible pas le Fauve en priorité ; les attaques de zone le touchent. « Garder » est un ordre gratuit (touche 7).
+  - ✅ Règles précisées au prototypage : la morsure du Fauve donne +1 Traque si le Chasseur a **tiré** pendant ce tour (elle ne compte pas dans la suite des portées du Chasseur, sinon un Chasseur qui ne fait que tirer gagnerait 2 Traque par tour). L'IA ennemie ne cible pas le Fauve en priorité ; les attaques de zone le touchent. « Garder » est un ordre gratuit (touche 7).
 
   **Druide du Renouveau** (soigneur, cuir) — *Sève (max 5) : +1 à chaque floraison.*
   - Nouvel état allié **Régénération** : soin par tour pendant 3 tours ; arrivée à terme sans être consommée → **floraison**.
@@ -237,7 +238,7 @@
 6. ✅ Prototype : jouable (dossier `tactics/`), retours intégrés
 7. ✅ Talents et équipement : jouables dans le prototype (écran Champions, butin)
 8. 🟡 Mythique+ : Bastion des Cendres jouable (clé, affixes, limite de tours), en attente de retours
-9. 🟡 Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; Chaman puis Druide à suivre
+9. 🟡 Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; Druide à suivre
 
 ### Périmètre du prototype ✅
 

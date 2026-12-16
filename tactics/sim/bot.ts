@@ -50,6 +50,21 @@ function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): 
   return sc;
 }
 
+const cheb = (a: Pos, c: Pos) => Math.max(Math.abs(a.x - c.x), Math.abs(a.y - c.y));
+
+/** Valeur d'un totem posé sur `p` : blessés autour (soin) ou ennemis autour (entrave). */
+function totemScore(b: Battle, u: Unit, id: string, p: Pos): number {
+  const same = b.totemsOf(u).find(t => t.kind === id);
+  let sc = same && (same.aiState.life ?? 0) > 1 ? -40 : 10;
+  if (id === 'totemSoin') {
+    for (const a of b.alive('hero')) if (!a.totem && cheb(a.pos, p) <= 1) sc += Math.min(a.maxHp - a.hp, 40) * 0.8 + 8;
+  } else {
+    const r = b.tal(u, 'entraveProfonde') ? 2 : 1;
+    for (const e of b.alive('enemy')) if (cheb(e.pos, p) <= r + 1) sc += e.boss ? 45 : 25;
+  }
+  return sc;
+}
+
 /** Valeur d'un piège : sur le chemin d'un ennemi qui marche vers un héros. */
 function trapScore(b: Battle, p: Pos): number {
   let best = 0;
@@ -78,6 +93,7 @@ function chooseReaction(b: Battle, u: Unit): string | null {
     case 'voleur': return castSoon(1) ? 'coupSec' : 'derobade';
     case 'mage': return !u.cooldowns.dissipation && castSoon(6) ? 'dissipation' : 'carapace';
     case 'pretre': return enemies.some(e => e.intent?.heavy) ? 'egideReflexe' : 'soinUrgence';
+    case 'chaman': return !u.cooldowns.cisaille && castSoon(3) ? 'cisaille' : !u.cooldowns.totemSalvateur ? 'totemSalvateur' : 'cisaille';
     case 'chasseur': return enemies.some(e => e.intent?.targetId === u.id && ABILITIES[e.intent.abilityId].melee) ? 'bondArriere' : 'tirCouverture';
   }
   return u.reactions[0] ?? null;
@@ -99,7 +115,9 @@ export function playHeroTurn(b: Battle): BattleEvent[] {
       for (const id of u.abilities) {
         if (ABILITIES[id].free || !b.canUse(u, id).ok) continue;
         for (const target of b.validTargets(u, id, from)) {
-          const base = id === 'relever' ? 400 : id === 'piegeGlace' ? trapScore(b, target) : score(b, u, b.preview(u, id, target, from), id);
+          const base = id === 'relever' ? 400 : id === 'piegeGlace' ? trapScore(b, target)
+            : id === 'totemSoin' || id === 'totemEntrave' ? totemScore(b, u, id, target)
+            : score(b, u, b.preview(u, id, target, from), id) - (id === 'reflux' ? 25 * (b.unit(b.s.units.find(o => o.totem && o.pos.x === target.x && o.pos.y === target.y)?.id)?.aiState.life ?? 0) : 0);
           const sc = base - posPenalty;
           if (!best || sc > best.sc) best = { from, id, target, sc };
         }

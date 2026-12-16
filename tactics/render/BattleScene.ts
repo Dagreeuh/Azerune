@@ -39,6 +39,8 @@ const FX: Record<string, { kind: 'melee' | 'bolt' | 'beam' | 'self' | 'none'; co
   tirVise: { kind: 'bolt', color: 0xd9b27c }, taillade: { kind: 'melee', color: 0xff5d5d }, harpon: { kind: 'bolt', color: 0xcfd6de },
   piegeGlace: { kind: 'beam', color: 0x8fd3ff }, assautSauvage: { kind: 'melee', color: 0xffa23a }, morsure: { kind: 'melee', color: 0xe8e0c8 },
   ordreGarde: { kind: 'beam', color: 0xa3e635 },
+  vagueSoins: { kind: 'beam', color: 0x5df08a }, totemSoin: { kind: 'beam', color: 0x5df08a }, totemEntrave: { kind: 'beam', color: 0x8fd3ff },
+  horion: { kind: 'bolt', color: 0xc4b5fd }, chaineSoins: { kind: 'beam', color: 0x67e8f9 }, reflux: { kind: 'beam', color: 0x67e8f9 },
   coup: { kind: 'melee', color: 0xffffff }, coupLourd: { kind: 'melee', color: 0xff3b3b }, dague: { kind: 'melee', color: 0xff3b3b },
   frappeBoss: { kind: 'melee', color: 0xff6a1f }, traitCendre: { kind: 'bolt', color: 0xff8a2a }, voile: { kind: 'beam', color: 0xffb347 },
   soinSombre: { kind: 'self', color: 0x5df08a }, bouleDeFeu: { kind: 'self', color: 0xff7b1c }, balayage: { kind: 'self', color: 0xff3b3b },
@@ -701,6 +703,22 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       case 'zoneAdd': case 'zoneRemove': this.drawZones(); return;
+      case 'pulse': {
+        const u = b.unit(e.unitId);
+        if (!u) return;
+        const col = u.kind === 'totemSoin' ? 0x5df08a : 0x8fd3ff;
+        this.ringFx(u.pos, col, 52);
+        await this.wait(90);
+        return;
+      }
+      case 'despawn': {
+        const v = this.view(e.unitId);
+        if (!v) return;
+        await this.tw({ targets: v.c, alpha: 0, duration: 220 });
+        v.gone = true;
+        v.c.setVisible(false);
+        return;
+      }
       case 'respawn': {
         const u = b.unit(e.unitId); const v = this.view(e.unitId);
         if (!u || !v) return;
@@ -716,10 +734,11 @@ export class BattleScene extends Phaser.Scene {
       case 'summon': {
         const u = b.unit(e.unitId);
         if (!u) return;
-        const v = this.makeView(u);
+        const v = this.view(u.id) ?? this.makeView(u);
         v.c.setAlpha(0);
-        this.ringFx(u.pos, 0xff6a1f, 60);
-        this.burst(this.cx(u.pos), this.cy(u.pos), [0xff6a1f, 0xffe86b], 30, 160);
+        const hero = u.team === 'hero';
+        this.ringFx(u.pos, hero ? 0x5fb4ff : 0xff6a1f, 60);
+        this.burst(this.cx(u.pos), this.cy(u.pos), hero ? [0x8fd3ff, 0xffffff] : [0xff6a1f, 0xffe86b], 30, 160);
         this.syncUnit(u);
         await this.tw({ targets: v.c, alpha: 1, duration: 300 });
         return;

@@ -53,6 +53,7 @@ export function applyEvent(s: BattleState, e: BattleEvent, final: BattleState) {
     case 'zoneAdd': s.zones.push(structuredClone(e.zone)); break;
     case 'zoneRemove': s.zones = s.zones.filter(z => z.id !== e.zoneId); break;
     case 'respawn': { const x = u(e.unitId); if (x) { x.state = 'alive'; x.hp = e.hp; x.pos = { ...e.pos }; x.statuses = []; } break; }
+    case 'despawn': { const x = u(e.unitId); if (x) { x.state = 'dead'; x.statuses = []; } break; }
     case 'summon': { const x = f(e.unitId); if (x && !u(e.unitId)) s.units.push(structuredClone(x)); break; }
     case 'end': s.outcome = e.outcome; break;
   }

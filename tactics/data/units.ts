@@ -60,6 +60,16 @@ export const TEMPLATES: Record<string, UnitTemplate> = {
     abilities: ['tirVise', 'taillade', 'harpon', 'piegeGlace', 'assautSauvage', 'relever', 'ordreGarde'],
     reactions: ['tirCouverture', 'bondArriere'], initiative: 45,
   },
+  chaman: {
+    kind: 'chaman', name: 'Chaman', team: 'hero', role: 'healer',
+    hp: 220, power: 65, armor: 0, move: 3,
+    resource: { kind: 'flux', start: 0, max: 5 },
+    abilities: ['vagueSoins', 'totemSoin', 'totemEntrave', 'horion', 'chaineSoins', 'reflux', 'relever'],
+    reactions: ['totemSalvateur', 'cisaille'], initiative: 52,
+  },
+  /** Totems du Chaman : PV dérivés de ceux de leur maître (K.totemHp). */
+  totemSoin: { kind: 'totemSoin', name: 'Totem guérisseur', team: 'hero', role: 'pet', hp: 80, power: 0, armor: 0.3, move: 0, abilities: [], initiative: 999 },
+  totemEntrave: { kind: 'totemEntrave', name: 'Totem d’entrave', team: 'hero', role: 'pet', hp: 80, power: 0, armor: 0.3, move: 0, abilities: [], initiative: 999 },
   /** Compagnon du Chasseur : statistiques dérivées de celles de son maître (K.fauveHp, K.fauvePower). */
   fauve: {
     kind: 'fauve', name: 'Fauve', team: 'hero', role: 'pet',

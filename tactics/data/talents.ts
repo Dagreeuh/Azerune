@@ -68,6 +68,20 @@ export const TALENTS: Record<string, Rank[]> = {
       { id: 'tempeteInstantanee', name: 'Tempête instantanée', ability: 'tempete', desc: 'Tempête de grêle sans incantation. Prix : coûte 4 Concentration.' },
     ],
   ],
+  chaman: [
+    [
+      { id: 'totemsDurables', name: 'Totems durables', ability: 'totemSoin', desc: 'Les totems durent 4 tours au lieu de 3. Prix : recharge des totems +1 tour.' },
+      { id: 'refluxCharge', name: 'Reflux chargé', ability: 'reflux', desc: 'Reflux donne +2 Flux. Prix : le totem éclaté ne pulse plus qu’une fois.' },
+    ],
+    [
+      { id: 'entraveProfonde', name: 'Entrave profonde', ability: 'totemEntrave', desc: 'Le Totem d’entrave agit à 2 cases. Prix : recharge 5 tours au lieu de 4.' },
+      { id: 'totemPierre', name: 'Totem de pierre', ability: 'totemSoin', desc: 'Les alliés à 1 case du Totem guérisseur subissent −15 % de dégâts. Prix : ses soins −30 %.' },
+    ],
+    [
+      { id: 'vagueFocalisee', name: 'Vague focalisée', ability: 'vagueSoins', desc: 'Vague de soins +40 % sur un allié sous 50 % de PV. Prix : Chaîne de soins coûte 4 Flux.' },
+      { id: 'grandeMaree', name: 'Grande marée', ability: 'chaineSoins', desc: 'Chaîne de soins rebondit 5 fois et ne perd que 10 % par rebond. Prix : Vague de soins −20 %.' },
+    ],
+  ],
   chasseur: [
     [
       { id: 'rythmeEffrene', name: 'Rythme effréné', ability: 'assautSauvage', desc: 'Chaque changement de portée donne +2 Traque. Prix : deux attaques de suite à la même portée remettent la Traque à 0.' },

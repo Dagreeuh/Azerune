@@ -18,7 +18,9 @@ export const DIFFICULTY: Record<Difficulty, { name: string; enemy: number }> = {
 const TIER_RANK: Record<Tier, number> = { R: 0, N: 1, L: 2 };
 /** Origine des dégâts « hors capacité » pour le compteur. */
 const KIND_CAUSE: Record<string, string> = { fire: 'feu', bleed: 'saignement', frost: 'grele', sanction: 'sanction', riposte: 'riposte' };
-const INTERRUPTS = ['heurtInterruptif', 'coupSec', 'dissipation'];
+const INTERRUPTS = ['heurtInterruptif', 'coupSec', 'dissipation', 'cisaille'];
+/** Distance « en carré » (diagonales comprises), pour les auras des totems. */
+const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 /** Case de départ « par défaut » de chaque rôle, d'après la classe pilote qui l'occupait. */
 const ROLE_SLOT: Record<string, string> = { tank: 'guerrier', healer: 'pretre', melee: 'voleur', ranged: 'mage' };
 /** Attaques du Chasseur et leur portée (1 : corps à corps, 2 : distance) pour la Traque. */
@@ -169,6 +171,10 @@ export class Battle {
     if (id === 'glissement' && t('pasOmbre')) return { ...d, cd: 2, tier: 'N' };
     if (id === 'tempete' && t('tempeteInstantanee')) return { ...d, cast: undefined, cost: 4 };
     if (id === 'harpon' && t('harponBarbele')) return { ...d, cd: 4 };
+    if ((id === 'totemSoin' || id === 'totemEntrave') && (t('totemsDurables') || (id === 'totemEntrave' && t('entraveProfonde')))) {
+      return { ...d, cd: d.cd! + (t('totemsDurables') ? 1 : 0) + (id === 'totemEntrave' && t('entraveProfonde') ? 1 : 0) };
+    }
+    if (id === 'chaineSoins' && t('vagueFocalisee')) return { ...d, cost: 4 };
     if (id === 'assautSauvage' && t('miseAMort')) return { ...d, cost: 4 };
     return d;
   }
@@ -201,7 +207,7 @@ export class Battle {
   isFlank(src: Unit, tgt: Unit, from: Pos = src.pos): boolean {
     if (dist(from, tgt.pos) !== 1) return false;
     const o = unitAt(this.s, opposite(from, tgt.pos));
-    return !!o && o.state === 'alive' && o.team === src.team && o.id !== src.id;
+    return !!o && o.state === 'alive' && o.team === src.team && o.id !== src.id && !o.totem;
   }
 
   // ───────────────────────── déroulement ─────────────────────────
@@ -279,6 +285,14 @@ export class Battle {
       this.as('grace', () => this.heal(this.unit(grace.sourceId) ?? u, u, grace.value ?? 0));
     }
     if (u.state !== 'alive' || this.s.outcome !== 'ongoing') return false;
+
+    // totems du Chaman : une pulsation chacun, puis ils s'usent
+    for (const tm of this.totemsOf(u)) {
+      this.pulse(tm);
+      tm.aiState.life = (tm.aiState.life ?? 1) - 1;
+      if (tm.aiState.life <= 0) this.despawn(tm);
+    }
+    if (this.s.outcome !== 'ongoing') return false;
 
     if (u.boss && u.turnCount >= 18 && !this.has(u, 'enrage')) {
       this.addStatus(u, 'enrage', 999);
@@ -427,8 +441,9 @@ export class Battle {
     switch (d.target) {
       case 'self': return [from];
       case 'enemy': return s.units.filter(o => o.state === 'alive' && o.team !== u.team && inRange(o.pos) && (!['glissement', 'harpon'].includes(id) || freeAdj(o.pos))).map(o => o.pos);
-      case 'ally': return s.units.filter(o => o.state === 'alive' && o.team === u.team && o.id !== u.id && inRange(o.pos) && (id !== 'bond' || freeAdj(o.pos))).map(o => o.pos);
-      case 'allyOrSelf': return s.units.filter(o => o.state === 'alive' && o.team === u.team && !(id === 'ordreGarde' && o.pet) && (o.id === u.id ? true : inRange(o.pos))).map(o => (o.id === u.id ? from : o.pos));
+      case 'ally': return s.units.filter(o => o.state === 'alive' && o.team === u.team && o.id !== u.id && inRange(o.pos) && (id !== 'bond' || freeAdj(o.pos))
+        && (id === 'reflux' ? !!o.totem && o.ownerId === u.id : !o.totem)).map(o => o.pos);
+      case 'allyOrSelf': return s.units.filter(o => o.state === 'alive' && o.team === u.team && !(id === 'ordreGarde' && o.pet) && !o.totem && (o.id === u.id ? true : inRange(o.pos))).map(o => (o.id === u.id ? from : o.pos));
       case 'downedAlly': return s.units.filter(o => o.state === 'downed' && o.team === u.team && dist(from, o.pos) <= d.range).map(o => o.pos);
       case 'cell':
       case 'emptyCell': {
@@ -612,11 +627,11 @@ export class Battle {
         const turns = durable ? 4 : 3;
         const cap = this.tal(u, 'rempartFoi') ? 1 : 0.6;
         this.shield(u, t, v, turns, cap);
-        if (this.perk(u, 'psautierAube')) for (const a of this.alive(u.team)) if (a.id !== t.id && dist(a.pos, t.pos) === 1) this.shield(u, a, v * 0.5, turns, cap);
+        if (this.perk(u, 'psautierAube')) for (const a of this.alive(u.team)) if (a.id !== t.id && !a.totem && dist(a.pos, t.pos) === 1) this.shield(u, a, v * 0.5, turns, cap);
       } break;
       case 'sentence': if (t) {
         this.hit(u, t, K.sentenceDmg);
-        const hurt = this.alive(u.team).filter(o => dist(o.pos, u.pos) <= 4 && o.hp < o.maxHp)
+        const hurt = this.alive(u.team).filter(o => !o.totem && dist(o.pos, u.pos) <= 4 && o.hp < o.maxHp)
           .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
         if (hurt) this.heal(u, hurt, K.sentenceHeal * P);
         if (this.tal(u, 'ferveur')) this.gainResource(u, 5);
@@ -700,6 +715,36 @@ export class Battle {
         u.aiState.blinked = 1;
         if (this.tal(u, 'espritVif')) this.gainResource(u, 1);
         break;
+      // Chaman
+      case 'vagueSoins': if (t) {
+        const focus = this.tal(u, 'vagueFocalisee') && t.hp < t.maxHp * 0.5;
+        this.heal(u, t, K.vague * P * (focus ? 1.4 : 1) * (this.tal(u, 'grandeMaree') ? 0.8 : 1));
+      } break;
+      case 'totemSoin': case 'totemEntrave': this.placeTotem(u, d.id, target); break;
+      case 'horion': if (t) {
+        const at = { ...t.pos };
+        this.hit(u, t, K.horion);
+        for (const tm of this.totemsOf(u)) if (dist(tm.pos, at) <= 2) this.pulse(tm);
+      } break;
+      case 'chaineSoins': if (t) {
+        const big = this.tal(u, 'grandeMaree');
+        const done = new Set<string>();
+        let cur: Unit | undefined = t;
+        for (let i = 0; cur && i <= (big ? 5 : 3); i++) {
+          this.heal(u, cur, K.chaine * P * (big ? 0.9 : K.chaineRebond) ** i);
+          done.add(cur.id);
+          const from: Pos = cur.pos;
+          cur = this.alive('hero').filter(o => !o.totem && !done.has(o.id) && dist(o.pos, from) <= 2)
+            .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        }
+      } break;
+      case 'reflux': if (t) {
+        const charged = this.tal(u, 'refluxCharge');
+        this.pulse(t);
+        if (!charged) this.pulse(t);
+        else this.gainResource(u, 2);
+        this.despawn(t);
+      } break;
       // Chasseur
       case 'tirVise': if (t) { const m = this.huntAttack(u, t, d.id); this.hit(u, t, K.tirVise * m); } break;
       case 'taillade': if (t) {
@@ -768,6 +813,47 @@ export class Battle {
         break;
       case 'eruption': for (const h of this.alive('hero')) this.areaHit(u, h, d, K.eruption); break;
     }
+  }
+
+  /** Totems vivants d'un Chaman. */
+  totemsOf(u: Unit): Unit[] { return this.s.units.filter(o => o.totem && o.ownerId === u.id && o.state === 'alive'); }
+
+  /** Pose un totem (un seul de chaque type : l'ancien disparaît). */
+  placeTotem(owner: Unit, kind: string, pos: Pos): Unit {
+    for (const old of this.totemsOf(owner)) if (old.kind === kind) this.despawn(old);
+    const tm = this.spawn(kind, pos, `${owner.id}-${kind}-${++this.s.seq}`, Infinity);
+    tm.pet = true;
+    tm.totem = true;
+    tm.ownerId = owner.id;
+    tm.maxHp = tm.hp = Math.round(owner.maxHp * K.totemHp);
+    tm.aiState.life = this.tal(owner, 'totemsDurables') ? 4 : K.totemVie;
+    this.emit({ t: 'summon', unitId: tm.id });
+    return tm;
+  }
+
+  despawn(u: Unit) {
+    if (u.state === 'dead') return;
+    u.state = 'dead';
+    u.statuses = [];
+    this.emit({ t: 'despawn', unitId: u.id });
+  }
+
+  /** Pulsation d'un totem : soin ou Ralenti autour de lui, +1 Flux pour le Chaman. */
+  pulse(tm: Unit) {
+    const owner = this.unit(tm.ownerId);
+    if (!owner || tm.state !== 'alive') return;
+    this.emit({ t: 'pulse', unitId: tm.id });
+    const m = 1 + owner.mastery / 100;
+    this.as('pulsation', () => {
+      if (tm.kind === 'totemSoin') {
+        const v = K.pulseSoin * owner.power * m * (this.tal(owner, 'totemPierre') ? 0.7 : 1);
+        for (const a of this.alive('hero')) if (!a.totem && cheb(a.pos, tm.pos) <= 1) this.heal(owner, a, v);
+      } else {
+        const r = this.tal(owner, 'entraveProfonde') ? 2 : 1;
+        for (const e of this.alive('enemy')) if (cheb(e.pos, tm.pos) <= r) this.applyChill(owner, e);
+      }
+    });
+    this.gainResource(owner, 1);
   }
 
   /** Attaque du Chasseur : Traque sur changement de portée, bonus de Maîtrise. Renvoie le multiplicateur de dégâts. */
@@ -875,7 +961,7 @@ export class Battle {
   /** Case adjacente à la cible, à l'opposé d'un allié déjà au contact. */
   flankCell(u: Unit, t: Unit): Pos | undefined {
     for (const a of this.alive(u.team)) {
-      if (a.id === u.id || dist(a.pos, t.pos) !== 1) continue;
+      if (a.id === u.id || a.totem || dist(a.pos, t.pos) !== 1) continue;
       const c = opposite(a.pos, t.pos);
       const occ = unitAt(this.s, c);
       if (!isBlocked(this.s, c) && (!occ || occ.id === u.id)) return c;
@@ -1035,6 +1121,7 @@ export class Battle {
     if (tgt.team === 'hero') {
       const sanct = Math.max(0, ...this.zonesAt(tgt.pos, 'sanctuaire').map(z => z.value));
       d *= 1 - sanct;
+      if (!tgt.totem && this.s.units.some(o => o.kind === 'totemSoin' && o.state === 'alive' && cheb(o.pos, tgt.pos) <= 1 && this.tal(this.unit(o.ownerId), 'totemPierre'))) d *= 1 - K.pierre;
     }
     d *= 1 - tgt.armor;
     d *= 1 - tgt.versa / 400;
@@ -1096,7 +1183,7 @@ export class Battle {
     if (tgt.hp <= 0) this.onZero(tgt);
     else {
       if (tgt.boss && !tgt.aiState.summoned && tgt.hp <= tgt.maxHp / 2) this.summonAdds(tgt);
-      if (tgt.team === 'hero' && tgt.hp < tgt.maxHp * 0.3) {
+      if (tgt.team === 'hero' && !tgt.pet && tgt.hp < tgt.maxHp * 0.3) {
         this.lowHpReaction(tgt);
         if (this.perk(tgt, 'coeurBraise') && !tgt.aiState.braise && tgt.state === 'alive') {
           tgt.aiState.braise = 1;
@@ -1118,6 +1205,16 @@ export class Battle {
   }
 
   private lowHpReaction(t: Unit) {
+    const sh = this.alive('hero').find(h => h.armed === 'totemSalvateur' && dist(h.pos, t.pos) <= REACTIONS.totemSalvateur.range);
+    if (sh) {
+      const pos = this.freeAdjacent(t.pos, t.pos);
+      if (pos) {
+        sh.armed = null;
+        sh.cooldowns.totemSalvateur = REACTIONS.totemSalvateur.cd!;
+        this.emit({ t: 'reaction', unitId: sh.id, reactionId: 'totemSalvateur', targetId: t.id });
+        this.placeTotem(sh, 'totemSoin', pos);
+      }
+    }
     const p = this.alive('hero').find(h => h.armed === 'soinUrgence' && dist(h.pos, t.pos) <= 4 && (h.resource?.cur ?? 0) >= 10);
     if (!p) return;
     p.armed = null;
@@ -1130,7 +1227,11 @@ export class Battle {
   private onZero(u: Unit) {
     u.cast = null;
     u.armed = null;
-    if (u.pet) {
+    if (u.totem) {
+      u.state = 'dead';
+      u.statuses = [];
+      this.emit({ t: 'death', unitId: u.id });
+    } else if (u.pet) {
       u.state = 'dead';
       u.statuses = [];
       u.aiState.respawn = K.fauveRetour;

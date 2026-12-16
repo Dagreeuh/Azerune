@@ -11,7 +11,7 @@ export interface MeterEntry { id: string; total: number; by: Record<string, Mete
 
 const EXTRA_NAME: Record<string, string> = {
   feu: 'Feu au sol', saignement: 'Saignement', grele: 'Grêle', sanction: 'Zone de contrôle',
-  riposte: 'Riposte', tirCouverture: 'Tir de couverture', coeurBraise: 'Cœur de braise', absorption: 'Boucliers (absorbé)', autre: 'Autre',
+  riposte: 'Riposte', tirCouverture: 'Tir de couverture', pulsation: 'Pulsations de totem', coeurBraise: 'Cœur de braise', absorption: 'Boucliers (absorbé)', autre: 'Autre',
 };
 
 export const sourceName = (ab: string) => ABILITIES[ab]?.name ?? REACTIONS[ab]?.name ?? EXTRA_NAME[ab] ?? ab;

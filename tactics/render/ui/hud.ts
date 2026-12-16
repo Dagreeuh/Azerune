@@ -21,12 +21,13 @@ const RES: Record<string, { name: string; color: string; pips: boolean }> = {
   combo: { name: 'Points de combo', color: '#fbbf24', pips: true },
   concentration: { name: 'Concentration', color: '#67e8f9', pips: true },
   traque: { name: 'Traque', color: '#f97316', pips: true },
+  flux: { name: 'Flux', color: '#22d3ee', pips: true },
 };
 const TIER: Record<string, string> = { R: `Rapide (${TIME_COST.R})`, N: `Normal (${TIME_COST.N})`, L: `Lourd (${TIME_COST.L})` };
-const SPEC: Record<string, string> = { guerrier: 'Protection', pretre: 'Prévention', voleur: 'Assassin', mage: 'Givre', chasseur: 'Survie', fauve: 'Compagnon' };
-const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b08a2e', voleur: '#4b2a63', mage: '#2a4790', chasseur: '#3f6b2e' };
+const SPEC: Record<string, string> = { guerrier: 'Protection', pretre: 'Prévention', voleur: 'Assassin', mage: 'Givre', chasseur: 'Survie', fauve: 'Compagnon', chaman: 'Marées' };
+const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b08a2e', voleur: '#4b2a63', mage: '#2a4790', chasseur: '#3f6b2e', chaman: '#2f6f73' };
 /** Couleur de classe des barres du compteur. */
-const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8', chasseur: '#a3e635' };
+const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8', chasseur: '#a3e635', chaman: '#2dd4bf' };
 const fmt = (n: number) => n.toLocaleString('fr-FR');
 
 export interface HudActions {
@@ -236,7 +237,7 @@ export class Hud {
 
   private renderParty() {
     const cur = this.b.current();
-    const heroes = this.b.s.units.filter(u => u.team === 'hero');
+    const heroes = this.b.s.units.filter(u => u.team === 'hero' && !u.totem);
     $('party').innerHTML = heroes.map(u => {
       const sh = u.statuses.find(s => s.id === 'protege')?.value ?? 0;
       const state = u.state === 'downed' ? `<span class="downed-tag">À TERRE (${u.downedTurns})</span>`
@@ -368,7 +369,7 @@ export class Hud {
         case 'sanction': line = `${n(e.unitId)} sanctionne ${n(e.targetId)} (zone de contrôle)`; break;
         case 'downed': line = `<span class="l-warn">${n(e.unitId)} est à terre !</span>`; break;
         case 'revive': line = `${n(e.unitId)} est relevé`; break;
-        case 'death': line = `<span class="l-death">${n(e.unitId)} ${this.b.unit(e.unitId)?.team === 'hero' ? 'est K.O.' : 'est vaincu'}</span>`; break;
+        case 'death': line = `<span class="l-death">${n(e.unitId)} ${this.b.unit(e.unitId)?.totem ? 'est détruit' : this.b.unit(e.unitId)?.team === 'hero' ? 'est K.O.' : 'est vaincu'}</span>`; break;
         case 'summon': line = `<span class="l-warn">${n(e.unitId)} surgit des flammes !</span>`; break;
         case 'enrage': line = `<span class="l-warn">${n(e.unitId)} entre en RAGE</span>`; break;
       }
