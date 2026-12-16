@@ -15,7 +15,8 @@ function nearest(b: Battle, u: Unit, list: Unit[]): Unit | undefined {
 }
 
 function chooseTarget(b: Battle, u: Unit, abilityId: string): Unit | undefined {
-  const heroes = b.alive('hero');
+  // les compagnons ne sont pas des cibles prioritaires : l'IA vise les héros
+  const heroes = b.heroes();
   if (!heroes.length) return undefined;
   const taunt = b.status(u, 'provoque');
   const taunter = b.unit(taunt?.sourceId);
@@ -79,7 +80,7 @@ function approach(b: Battle, u: Unit, target: Unit, range: number, kite: boolean
   const avoid = (p: Pos) => b.zonesAt(p, 'grele').length > 0 || b.zonesAt(p, 'fire').length > 0;
   const reach = reachable(b.s, u, mv, avoid);
   const fromTarget = pathDistances(b.s, target.pos);
-  const heroes = b.alive('hero');
+  const heroes = b.heroes();
   const startZoc = b.zocWarrior(u);
   let best: { pos: Pos; path: Pos[] } | undefined;
   let bestScore = -Infinity;
@@ -130,7 +131,7 @@ export function runAI(b: Battle, u: Unit) {
     b.executeAbility(u, d, target.pos);
   } else if (d.melee) {
     // repli : frapper un héros adjacent
-    const adj = b.alive('hero').find(h => dist(h.pos, u.pos) === 1);
+    const adj = b.alive('hero').find(h => dist(h.pos, u.pos) === 1 && !h.pet) ?? b.alive('hero').find(h => dist(h.pos, u.pos) === 1);
     if (adj) b.executeAbility(u, ABILITIES[u.ai === 'boss' ? 'frappeBoss' : 'coup'], adj.pos);
   }
 }

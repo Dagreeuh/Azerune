@@ -15,14 +15,19 @@ export interface Profile {
   heroicBossWins: number;
   /** Clé Mythique+ en poche. */
   key: KeyState;
+  /** Les 4 héros du groupe. */
+  party: string[];
 }
+
+export const PARTY_SIZE = 4;
+const DEFAULT_PARTY = ['guerrier', 'pretre', 'voleur', 'mage'];
 
 export interface KeyState { level: number; index: number; affixes: string[]; best: number }
 
 const newKey = (level: number, index: number, best: number): KeyState => ({ level, index, affixes: rollAffixes(level, index), best });
 
 function fresh(): Profile {
-  const p: Profile = { talents: {}, equipped: {}, items: [], heroicBossWins: 0, key: newKey(MIN_KEY, 0, 0) };
+  const p: Profile = { talents: {}, equipped: {}, items: [], heroicBossWins: 0, key: newKey(MIN_KEY, 0, 0), party: [...DEFAULT_PARTY] };
   for (const k of HERO_KINDS) {
     p.talents[k] = defaultTalents(k);
     p.items.push(...STARTER[k]);
@@ -39,6 +44,12 @@ export function loadProfile(): Profile {
       if (p.items && p.equipped && p.talents) {
         // talents d'une ancienne version : on remet le premier choix du rang
         p.key ??= newKey(MIN_KEY, 0, 0);
+        p.party = (p.party ?? DEFAULT_PARTY).filter(k => HERO_KINDS.includes(k));
+        // classe ajoutée depuis la sauvegarde : talents et équipement de départ
+        for (const k of HERO_KINDS) if (!p.equipped[k]) {
+          p.items.push(...STARTER[k]);
+          p.equipped[k] = Object.fromEntries(STARTER[k].map(i => [i.slot, i.uid])) as Record<Slot, string>;
+        }
         for (const k of HERO_KINDS) p.talents[k] = TALENTS[k].map((rank, i) => (rank.some(t => t.id === p.talents[k]?.[i]) ? p.talents[k][i] : rank[0].id));
         return p;
       }
@@ -64,6 +75,13 @@ export const isEquipped = (p: Profile, it: Item) => p.equipped[it.cls]?.[it.slot
 
 export function loadouts(p: Profile): Record<string, HeroLoadout> {
   return Object.fromEntries(HERO_KINDS.map(k => [k, { talents: [...p.talents[k]], items: equippedItems(p, k) }]));
+}
+
+/** Ajoute ou retire un héros du groupe (4 au maximum). */
+export function toggleParty(p: Profile, kind: string) {
+  if (p.party.includes(kind)) p.party = p.party.filter(k => k !== kind);
+  else if (p.party.length < PARTY_SIZE) p.party.push(kind);
+  saveProfile(p);
 }
 
 export function chooseTalent(p: Profile, kind: string, rank: number, id: string) {

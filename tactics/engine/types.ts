@@ -4,12 +4,12 @@ export interface Pos { x: number; y: number }
 export type Team = 'hero' | 'enemy';
 export type Difficulty = 'normal' | 'heroique';
 export type Tier = 'R' | 'N' | 'L';
-export type ResourceKind = 'rage' | 'mana' | 'combo' | 'concentration';
+export type ResourceKind = 'rage' | 'mana' | 'combo' | 'concentration' | 'traque';
 export type UnitState = 'alive' | 'downed' | 'dead';
 
 export type StatusId =
   | 'expose' | 'ralenti' | 'gele' | 'saignement' | 'provoque' | 'affaibli'
-  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive' | 'exalte';
+  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive' | 'exalte' | 'veille';
 
 export interface Status {
   id: StatusId;
@@ -37,10 +37,11 @@ export interface AbilityDef {
   melee?: boolean;
   telegraphed?: boolean;    // attaque annoncée (déclenche Égide réflexe)
   homing?: boolean;         // la zone suit la cible jusqu'à la résolution
+  free?: boolean;           // ordre gratuit : ne consomme ni l'action ni de temps
   icon: string;
 }
 
-export type ReactionTrigger = 'castStart' | 'allyAttacked' | 'selfAttacked' | 'allyLow';
+export type ReactionTrigger = 'castStart' | 'allyAttacked' | 'selfAttacked' | 'allyLow' | 'enemyApproach';
 
 export interface ReactionDef {
   id: string;
@@ -72,7 +73,7 @@ export interface Unit {
   name: string;
   team: Team;
   kind: string;
-  role: 'tank' | 'healer' | 'melee' | 'ranged' | 'enemy' | 'boss';
+  role: 'tank' | 'healer' | 'melee' | 'ranged' | 'enemy' | 'boss' | 'pet';
   pos: Pos;
   hp: number;
   maxHp: number;
@@ -108,6 +109,10 @@ export interface Unit {
   turnCount: number;
   talents: string[];      // talents choisis (héros)
   perks: string[];        // effets d'objets épiques et légendaires
+  pet?: boolean;          // compagnon : hors frise, agit après son maître
+  ownerId?: string;       // maître d'un compagnon
+  petId?: string;         // compagnon d'un héros
+  lastTargetId?: string;  // dernière cible attaquée (le compagnon la suit)
 }
 
 // ───────────── équipement ─────────────
@@ -137,7 +142,7 @@ export interface HeroLoadout {
 
 export interface Zone {
   id: string;
-  kind: 'fire' | 'sanctuaire' | 'grele';
+  kind: 'fire' | 'sanctuaire' | 'grele' | 'piege';
   cells: Pos[];
   expiresAt: number;
   value: number;
@@ -209,6 +214,7 @@ export type BattleEvent =
   | { t: 'zoneAdd'; zone: Zone }
   | { t: 'zoneRemove'; zoneId: string }
   | { t: 'summon'; unitId: string }
+  | { t: 'respawn'; unitId: string; pos: Pos; hp: number }
   | { t: 'enrage'; unitId: string }
   | { t: 'intent'; unitId: string; intent: Intent | null }
   | { t: 'log'; text: string }

@@ -36,6 +36,9 @@ const FX: Record<string, { kind: 'melee' | 'bolt' | 'beam' | 'self' | 'none'; co
   ruse: { kind: 'melee', color: 0xb388ff }, glissement: { kind: 'none', color: 0x7a5c94 },
   trait: { kind: 'bolt', color: 0x8fd3ff }, onde: { kind: 'self', color: 0xbff4ff }, eclat: { kind: 'bolt', color: 0xe8fbff },
   tempete: { kind: 'self', color: 0x8fd3ff }, transfert: { kind: 'none', color: 0x8fd3ff }, relever: { kind: 'beam', color: 0xfff2b3 },
+  tirVise: { kind: 'bolt', color: 0xd9b27c }, taillade: { kind: 'melee', color: 0xff5d5d }, harpon: { kind: 'bolt', color: 0xcfd6de },
+  piegeGlace: { kind: 'beam', color: 0x8fd3ff }, assautSauvage: { kind: 'melee', color: 0xffa23a }, morsure: { kind: 'melee', color: 0xe8e0c8 },
+  ordreGarde: { kind: 'beam', color: 0xa3e635 },
   coup: { kind: 'melee', color: 0xffffff }, coupLourd: { kind: 'melee', color: 0xff3b3b }, dague: { kind: 'melee', color: 0xff3b3b },
   frappeBoss: { kind: 'melee', color: 0xff6a1f }, traitCendre: { kind: 'bolt', color: 0xff8a2a }, voile: { kind: 'beam', color: 0xffb347 },
   soinSombre: { kind: 'self', color: 0x5df08a }, bouleDeFeu: { kind: 'self', color: 0xff7b1c }, balayage: { kind: 'self', color: 0xff3b3b },
@@ -305,10 +308,19 @@ export class BattleScene extends Phaser.Scene {
     const live = new Set(this.b.s.zones.map(z => z.id));
     for (const [id, objs] of this.zoneFx) if (!live.has(id)) { objs.forEach(o => o.destroy()); this.zoneFx.delete(id); }
     for (const z of this.b.s.zones) {
-      const col = z.kind === 'fire' ? 0xff5a1f : z.kind === 'sanctuaire' ? 0xffe680 : 0x9fd8ff;
+      const col = z.kind === 'fire' ? 0xff5a1f : z.kind === 'sanctuaire' ? 0xffe680 : z.kind === 'piege' ? 0x5fa8d3 : 0x9fd8ff;
       for (const c of z.cells) {
         const x = this.ox + c.x * T, y = this.oy + c.y * T;
         this.zoneG.fillStyle(col, z.kind === 'fire' ? 0.32 : 0.18).fillRect(x + 1, y + 1, T - 2, T - 2);
+        if (z.kind === 'piege') {
+          // mâchoires de glace : deux rangées de dents
+          const cx = x + T / 2, cy = y + T / 2;
+          this.zoneG.lineStyle(2, 0xbff4ff, 0.85).strokeCircle(cx, cy, 13);
+          for (let i = -2; i <= 2; i++) {
+            this.zoneG.lineBetween(cx + i * 5, cy - 9, cx + i * 5 + 2, cy - 3);
+            this.zoneG.lineBetween(cx + i * 5, cy + 9, cx + i * 5 + 2, cy + 3);
+          }
+        }
         if (z.kind === 'sanctuaire') {
           this.zoneG.lineStyle(2, col, 0.7).strokeCircle(x + T / 2, y + T / 2, 14);
           this.zoneG.lineStyle(1, col, 0.6).strokeRect(x + 4, y + 4, T - 8, T - 8);
@@ -317,6 +329,7 @@ export class BattleScene extends Phaser.Scene {
       if (!this.zoneFx.has(z.id)) {
         const objs: Phaser.GameObjects.GameObject[] = [];
         for (const c of z.cells) {
+          if (z.kind === 'piege') continue;
           if (z.kind === 'fire') {
             objs.push(this.add.particles(this.cx(c), this.cy(c) + 14, 'px2', {
               x: { min: -18, max: 18 }, speedY: { min: -60, max: -20 }, lifespan: { min: 300, max: 650 }, scale: { start: 1.5, end: 0 },
@@ -530,7 +543,7 @@ export class BattleScene extends Phaser.Scene {
         const name = ABILITIES[e.abilityId]?.name;
         const v = this.view(u.id);
         if (v && name) this.floatText(v.c.x, v.c.y + v.topY - 10, name, u.team === 'hero' ? '#cfe8ff' : '#ffc9c9', 14, 18, 900);
-        if (fx.kind === 'melee') { const p = this.lunge(u, e.target); this.slash(e.target, fx.color, e.abilityId === 'coupLourd' || e.abilityId === 'execution'); await p; }
+        if (fx.kind === 'melee') { const p = this.lunge(u, e.target); this.slash(e.target, fx.color, ['coupLourd', 'execution', 'assautSauvage'].includes(e.abilityId)); await p; }
         else if (fx.kind === 'bolt') await this.projectile(u.pos, e.target, fx.color, e.abilityId === 'eclat' ? 1.2 : 1.6);
         else if (fx.kind === 'beam') this.beam(u.pos, e.target, fx.color);
         else if (fx.kind === 'self') {
@@ -688,6 +701,18 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       case 'zoneAdd': case 'zoneRemove': this.drawZones(); return;
+      case 'respawn': {
+        const u = b.unit(e.unitId); const v = this.view(e.unitId);
+        if (!u || !v) return;
+        v.gone = false;
+        v.spr.setAngle(0).clearTint();
+        this.syncUnit(u);
+        v.c.setAlpha(0);
+        this.ringFx(u.pos, 0xa3e635, 50);
+        this.floatText(v.c.x, v.c.y + v.topY, 'De retour !', '#d9f99d', 18);
+        await this.tw({ targets: v.c, alpha: 1, duration: 260 });
+        return;
+      }
       case 'summon': {
         const u = b.unit(e.unitId);
         if (!u) return;

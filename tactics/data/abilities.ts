@@ -8,6 +8,8 @@ export const K = {
   trait: 0.8, onde: 0.3, eclat: 0.9, eclatEclats: 0.5, tempete: 0.7, greleTick: 0.2,
   coupSec: 0.3, soinUrgence: 1.2, egideReflexe: 0.8, carapace: 0.8,
   reviveHp: 0.3, degatsParMana: 8,
+  tirVise: 0.85, taillade: 0.55, harpon: 0.35, assaut: 1.5, assautSaignement: 1.5, morsure: 0.8, couverture: 0.5,
+  fauveHp: 0.4, fauvePower: 0.6, fauveRetour: 3,
   // talents
   sanctuaireSoin: 0.35, sanctuaireReducApaisant: 0.2, bondBouclier: 0.8, riposte: 0.35,
   // ennemis
@@ -40,6 +42,14 @@ export const ABILITIES: Record<string, AbilityDef> = {
   eclat: { id: 'eclat', name: 'Éclat de glace', desc: 'Dégâts. Consomme Gelé : critique et éclats autour.', tier: 'N', cost: 2, range: 6, target: 'enemy', icon: 'shard' },
   tempete: { id: 'tempete', name: 'Tempête de grêle', desc: 'Incantation 1 tour. Zone 3×3 : dégâts, Ralenti, grêle 2 tours.', tier: 'L', cost: 3, range: 6, target: 'cell', area: 'square3', cast: 1, icon: 'storm' },
   transfert: { id: 'transfert', name: 'Transfert', desc: 'Téléportation (3 cases). Conserve la Concentration (sans en gagner ce tour).', tier: 'R', cd: 3, range: 3, target: 'emptyCell', los: false, icon: 'blink' },
+  // — Chasseur de Survie —
+  tirVise: { id: 'tirVise', name: 'Tir visé', desc: 'Dégâts à distance.', tier: 'N', range: 5, target: 'enemy', icon: 'bow' },
+  taillade: { id: 'taillade', name: 'Taillade', desc: 'Coup de hachettes : dégâts et Saignement (cumul ×3).', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'axe' },
+  harpon: { id: 'harpon', name: 'Harpon', desc: 'Petits dégâts à distance, puis vous vous projetez au contact de la cible.', tier: 'R', cd: 3, range: 4, target: 'enemy', icon: 'harpoon' },
+  piegeGlace: { id: 'piegeGlace', name: 'Piège de glace', desc: 'Piège invisible (4 tours, 2 au maximum) : le premier ennemi qui marche dessus est Gelé. Sur un boss : Rupture.', tier: 'N', cd: 3, range: 4, target: 'emptyCell', icon: 'trap' },
+  assautSauvage: { id: 'assautSauvage', name: 'Assaut sauvage', desc: 'Gros coup au corps à corps, ×1,5 si la cible saigne.', tier: 'L', cost: 3, range: 1, target: 'enemy', melee: true, icon: 'claw' },
+  ordreGarde: { id: 'ordreGarde', name: 'Ordre : garder', desc: 'Ordre gratuit : le Fauve reste auprès de l’allié et attaque ses agresseurs. Sur l’allié déjà gardé : il repart chasser votre cible.', tier: 'R', range: 8, target: 'allyOrSelf', los: false, free: true, icon: 'paw' },
+  morsure: { id: 'morsure', name: 'Morsure', desc: 'Attaque du Fauve.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'claw' },
   // — Commun —
   relever: { id: 'relever', name: 'Relever', desc: 'Relève un allié à terre adjacent (30 % PV).', tier: 'N', range: 1, target: 'downedAlly', icon: 'hand' },
 
@@ -65,6 +75,8 @@ export const REACTIONS: Record<string, ReactionDef> = {
   derobade: { id: 'derobade', name: 'Dérobade', desc: 'Esquive la prochaine attaque au corps à corps.', trigger: 'selfAttacked', range: 0, icon: 'dodge' },
   coupSec: { id: 'coupSec', name: 'Coup sec', desc: 'Interrompt la prochaine incantation d’un ennemi au contact.', trigger: 'castStart', range: 1, icon: 'interrupt' },
   dissipation: { id: 'dissipation', name: 'Dissipation', desc: 'Interrompt à distance (6 cases). Recharge 4 tours.', trigger: 'castStart', range: 6, cd: 4, icon: 'interrupt' },
+  bondArriere: { id: 'bondArriere', name: 'Bond arrière', desc: 'Frappé au corps à corps : vous reculez de 2 cases après le coup et l’attaquant est Ralenti.', trigger: 'selfAttacked', range: 0, icon: 'dodge' },
+  tirCouverture: { id: 'tirCouverture', name: 'Tir de couverture', desc: 'Quand un ennemi arrive au contact d’un allié (5 cases) : Tir visé gratuit à −50 %.', trigger: 'enemyApproach', range: 5, icon: 'bow' },
   carapace: { id: 'carapace', name: 'Carapace de glace', desc: 'Bouclier de glace si vous êtes attaqué.', trigger: 'selfAttacked', range: 0, icon: 'ice' },
 };
 

@@ -68,6 +68,20 @@ export const TALENTS: Record<string, Rank[]> = {
       { id: 'tempeteInstantanee', name: 'Tempête instantanée', ability: 'tempete', desc: 'Tempête de grêle sans incantation. Prix : coûte 4 Concentration.' },
     ],
   ],
+  chasseur: [
+    [
+      { id: 'rythmeEffrene', name: 'Rythme effréné', ability: 'assautSauvage', desc: 'Chaque changement de portée donne +2 Traque. Prix : deux attaques de suite à la même portée remettent la Traque à 0.' },
+      { id: 'harponBarbele', name: 'Harpon barbelé', ability: 'harpon', desc: 'Harpon donne +1 Traque et applique Saignement. Prix : recharge 4 tours au lieu de 3.' },
+    ],
+    [
+      { id: 'piegeFilet', name: 'Piège en filet', ability: 'piegeGlace', desc: 'Le Piège de glace ralentit aussi les ennemis adjacents. Prix : un seul piège en jeu.' },
+      { id: 'fauveGardien', name: 'Fauve gardien', ability: 'ordreGarde', desc: 'Le Fauve, au contact de l’allié qu’il garde, encaisse 50 % des dégâts qu’il subit. Prix : dégâts du Fauve −30 %.' },
+    ],
+    [
+      { id: 'miseAMort', name: 'Mise à mort', ability: 'assautSauvage', desc: 'Assaut sauvage ×2 (au lieu de ×1,5) sur une cible qui saigne, et +25 de Rupture. Prix : coûte 4 Traque.' },
+      { id: 'tourbillon', name: 'Tourbillon de hachettes', ability: 'assautSauvage', desc: 'Assaut sauvage frappe tous les ennemis adjacents. Prix : −30 % de dégâts par cible et plus de bonus sur Saignement.' },
+    ],
+  ],
 };
 
 /** Ressource maximale imposée par un talent. */

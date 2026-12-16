@@ -12,6 +12,8 @@ const STATUS_VALUE: Record<string, number> = {
   'Grâce différée': 0, 'Saignement': 18, 'Esquive': 15, 'Hémorragie !': 0, 'Éclat !': 0,
 };
 
+const HUNT_RANGE: Record<string, number> = { tirVise: 2, harpon: 2, taillade: 1, assautSauvage: 1 };
+
 function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): number {
   let sc = 0;
   for (const e of entries) {
@@ -38,7 +40,27 @@ function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): 
   }
   if (abilityId === 'sanctuaire') sc += 20 * b.alive('hero').filter(h => entries.some(() => true) && h.hp < h.maxHp * 0.7).length;
   if (abilityId === 'execution') sc -= ((u.resource?.max ?? 5) - (u.resource?.cur ?? 0)) * 18;
+  // Chasseur : alterner les portées pour la Traque
+  const range = HUNT_RANGE[abilityId];
+  if (range) {
+    const last = u.aiState.lastRange ?? 0;
+    if (last && last !== range) sc += b.tal(u, 'rythmeEffrene') ? 45 : 30;
+    else if (last === range && b.tal(u, 'rythmeEffrene')) sc -= 15 * (u.resource?.cur ?? 0);
+  }
   return sc;
+}
+
+/** Valeur d'un piège : sur le chemin d'un ennemi qui marche vers un héros. */
+function trapScore(b: Battle, p: Pos): number {
+  let best = 0;
+  for (const e of b.alive('enemy')) {
+    if (e.boss || b.has(e, 'gele') || !e.intent) continue;
+    const t = b.unit(e.intent.targetId);
+    if (!t || !ABILITIES[e.intent.abilityId].melee || dist(e.pos, t.pos) <= 1) continue;
+    const de = dist(e.pos, p), dt = dist(t.pos, p);
+    if (de + dt <= dist(e.pos, t.pos) + 1 && de <= e.move) best = Math.max(best, 45);
+  }
+  return best;
 }
 
 function danger(b: Battle, p: Pos): number {
@@ -56,6 +78,7 @@ function chooseReaction(b: Battle, u: Unit): string | null {
     case 'voleur': return castSoon(1) ? 'coupSec' : 'derobade';
     case 'mage': return !u.cooldowns.dissipation && castSoon(6) ? 'dissipation' : 'carapace';
     case 'pretre': return enemies.some(e => e.intent?.heavy) ? 'egideReflexe' : 'soinUrgence';
+    case 'chasseur': return enemies.some(e => e.intent?.targetId === u.id && ABILITIES[e.intent.abilityId].melee) ? 'bondArriere' : 'tirCouverture';
   }
   return u.reactions[0] ?? null;
 }
@@ -74,9 +97,10 @@ export function playHeroTurn(b: Battle): BattleEvent[] {
     for (const from of positions) {
       const posPenalty = danger(b, from) + (eq(from, u.pos) ? 0 : 1);
       for (const id of u.abilities) {
-        if (!b.canUse(u, id).ok) continue;
+        if (ABILITIES[id].free || !b.canUse(u, id).ok) continue;
         for (const target of b.validTargets(u, id, from)) {
-          const sc = (id === 'relever' ? 400 : score(b, u, b.preview(u, id, target, from), id)) - posPenalty;
+          const base = id === 'relever' ? 400 : id === 'piegeGlace' ? trapScore(b, target) : score(b, u, b.preview(u, id, target, from), id);
+          const sc = base - posPenalty;
           if (!best || sc > best.sc) best = { from, id, target, sc };
         }
       }

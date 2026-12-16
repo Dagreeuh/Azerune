@@ -1,5 +1,5 @@
 // Simulateur d'équilibrage.
-// Usage : npm run sim -- [rencontre|all] [nombre] [normal|heroique|both] [none|a|b|each]
+// Usage : npm run sim -- [rencontre|all] [nombre] [normal|heroique|both] [none|a|b|each] [groupe : guerrier,pretre,chasseur,mage]
 //   each : pour chaque classe, essaie les 8 combinaisons de talents (les autres héros en « aaa »).
 import { ENCOUNTERS } from '../data/encounters';
 import { TALENTS } from '../data/talents';
@@ -10,6 +10,7 @@ const ids = process.argv[2] && process.argv[2] !== 'all' ? [process.argv[2]] : O
 const n = Number(process.argv[3] ?? 50);
 const diffs: Difficulty[] = process.argv[4] && process.argv[4] !== 'both' ? [process.argv[4] as Difficulty] : ['normal', 'heroique'];
 const mode = process.argv[5] ?? 'none';
+const party = process.argv[6]?.split(',');
 
 type Cfg = { label: string; talents?: 0 | 1 | Record<string, string> };
 const cfgs: Cfg[] = [];
@@ -18,7 +19,7 @@ if (mode === 'a') cfgs.push({ label: 'talents A', talents: 0 });
 if (mode === 'b') cfgs.push({ label: 'talents B', talents: 1 });
 if (mode === 'each') {
   const combos = ['aaa', 'aab', 'aba', 'abb', 'baa', 'bab', 'bba', 'bbb'];
-  for (const k of Object.keys(TALENTS)) for (const c of combos) {
+  for (const k of party ?? Object.keys(TALENTS)) for (const c of combos) {
     cfgs.push({ label: `${k} ${c}`, talents: Object.fromEntries(Object.keys(TALENTS).map(o => [o, o === k ? c : 'aaa'])) });
   }
 }
@@ -26,7 +27,7 @@ if (mode === 'each') {
 for (const diff of diffs) for (const id of ids) for (const cfg of cfgs) {
   let wins = 0, turns = 0, standing = 0, stuck = 0, mana = 0;
   for (let seed = 1; seed <= n; seed++) {
-    const r = simulate(id, seed, diff, cfg.talents);
+    const r = simulate(id, seed, diff, cfg.talents, party);
     if (r.outcome === 'victory') { wins++; standing += r.heroesStanding; }
     if (r.outcome === 'ongoing') stuck++;
     turns += r.turns;

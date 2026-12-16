@@ -20,15 +20,15 @@ export function loadoutsFor(talents?: 0 | 1 | Record<string, string>): Record<st
   return out;
 }
 
-export function simulate(encounterId: string, seed: number, difficulty: Difficulty = 'heroique', talents?: 0 | 1 | Record<string, string>) {
-  const b = Battle.create(ENCOUNTERS[encounterId], seed, difficulty, loadoutsFor(talents));
+export function simulate(encounterId: string, seed: number, difficulty: Difficulty = 'heroique', talents?: 0 | 1 | Record<string, string>, party?: string[]) {
+  const b = Battle.create(ENCOUNTERS[encounterId], seed, difficulty, loadoutsFor(talents), undefined, party);
   b.start();
   let guard = 0;
   while (b.s.outcome === 'ongoing' && guard++ < 300) playHeroTurn(b);
   return {
     outcome: b.s.outcome,
     turns: b.s.turn,
-    heroesStanding: b.alive('hero').length,
+    heroesStanding: b.heroes().length,
     priestMana: b.unit('pretre')?.resource?.cur ?? 0,
     heroHp: b.s.units.filter(u => u.team === 'hero').map(u => `${u.name} ${u.hp}/${u.maxHp}`),
   };

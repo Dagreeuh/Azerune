@@ -14,5 +14,6 @@ export const STATUS_INFO: Record<StatusId, { name: string; desc: string; color: 
   vulnerable: { name: 'Vulnérable', desc: '+50 % de dégâts subis (Rupture).', color: '#ff3df0', good: false },
   esquive: { name: 'Esquive', desc: 'Évite la prochaine attaque au corps à corps.', color: '#c4a5ff', good: true },
   exalte: { name: 'Exalté', desc: '+15 % de puissance par cumul (affixe Exaltation).', color: '#ff9f1c', good: true },
+  veille: { name: 'Veillé', desc: 'Le Fauve du Chasseur reste auprès de cet allié et attaque ses agresseurs.', color: '#a3e635', good: true },
   enrage: { name: 'Rage', desc: '+50 % de dégâts infligés.', color: '#ff2a00', good: true },
 };

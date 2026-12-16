@@ -8,7 +8,7 @@ import { STATUS_INFO } from '../../data/statuses';
 import type { Battle } from '../../engine/battle';
 import { DIFFICULTY } from '../../engine/battle';
 import type { BattleEvent, Difficulty, Item, SecStat, Unit } from '../../engine/types';
-import { HERO_KINDS, type KeyResult, type KeyRun, type Profile, chooseTalent, discard, equip, equippedItems, isEquipped, resetProfile } from '../profile';
+import { HERO_KINDS, PARTY_SIZE, toggleParty, type KeyResult, type KeyRun, type Profile, chooseTalent, discard, equip, equippedItems, isEquipped, resetProfile } from '../profile';
 import { MODE_NAME, Meter, type MeterMode, sourceName } from '../meter';
 import { PORTRAITS } from '../sprites';
 
@@ -20,12 +20,13 @@ const RES: Record<string, { name: string; color: string; pips: boolean }> = {
   mana: { name: 'Mana', color: '#3b82f6', pips: false },
   combo: { name: 'Points de combo', color: '#fbbf24', pips: true },
   concentration: { name: 'Concentration', color: '#67e8f9', pips: true },
+  traque: { name: 'Traque', color: '#f97316', pips: true },
 };
 const TIER: Record<string, string> = { R: `Rapide (${TIME_COST.R})`, N: `Normal (${TIME_COST.N})`, L: `Lourd (${TIME_COST.L})` };
-const SPEC: Record<string, string> = { guerrier: 'Protection', pretre: 'Prévention', voleur: 'Assassin', mage: 'Givre' };
-const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b08a2e', voleur: '#4b2a63', mage: '#2a4790' };
+const SPEC: Record<string, string> = { guerrier: 'Protection', pretre: 'Prévention', voleur: 'Assassin', mage: 'Givre', chasseur: 'Survie', fauve: 'Compagnon' };
+const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b08a2e', voleur: '#4b2a63', mage: '#2a4790', chasseur: '#3f6b2e' };
 /** Couleur de classe des barres du compteur. */
-const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8' };
+const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8', chasseur: '#a3e635' };
 const fmt = (n: number) => n.toLocaleString('fr-FR');
 
 export interface HudActions {
@@ -174,7 +175,7 @@ export class Hud {
 
   /** Récapitulatif du compteur pour l'écran de fin. */
   private meterSummary(): string {
-    const heroes = this.b.s.units.filter(u => u.team === 'hero');
+    const heroes = this.b.s.units.filter(u => u.team === 'hero' && !u.pet);
     const cell = (m: MeterMode, id: string) => {
       const t = this.meter.data[m][id]?.total ?? 0;
       const best = Math.max(0, ...heroes.map(h => this.meter.data[m][h.id]?.total ?? 0));
@@ -238,9 +239,10 @@ export class Hud {
     const heroes = this.b.s.units.filter(u => u.team === 'hero');
     $('party').innerHTML = heroes.map(u => {
       const sh = u.statuses.find(s => s.id === 'protege')?.value ?? 0;
-      const state = u.state === 'downed' ? `<span class="downed-tag">À TERRE (${u.downedTurns})</span>` : u.state === 'dead' ? '<span class="downed-tag">K.O.</span>' : '';
+      const state = u.state === 'downed' ? `<span class="downed-tag">À TERRE (${u.downedTurns})</span>`
+        : u.state === 'dead' ? `<span class="downed-tag">${u.pet ? `RETOUR DANS ${u.aiState.respawn ?? 0}` : 'K.O.'}</span>` : '';
       const armed = u.armed ? `<div class="armed">⟳ ${esc(REACTIONS[u.armed].name)}</div>` : '';
-      return `<div class="hero-card ${cur?.id === u.id ? 'active' : ''} ${u.state}">
+      return `<div class="hero-card ${cur?.id === u.id ? 'active' : ''} ${u.state} ${u.pet ? 'pet' : ''}">
         ${this.portrait(u)}
         <div class="hero-info">
           <div class="hero-name">${esc(u.name)} <small>${SPEC[u.kind] ?? ''}</small> ${state}</div>
@@ -385,14 +387,19 @@ export class Hud {
     const o = $('overlay');
     o.className = 'show';
     const k = this.profile.key;
+    const ready = this.profile.party.length === PARTY_SIZE;
     o.innerHTML = `<div class="menu">
       <h1>Prototype tactique</h1><div class="sub">Culte du feu — trois combats et un donjon Mythique+</div>
       <div class="diff">Difficulté :
         <button class="diff-btn ${this.difficulty === 'normal' ? 'on' : ''}" data-diff="normal" data-tip="Ennemis −10 % de PV et de dégâts. Pour découvrir le jeu.">Normal</button>
         <button class="diff-btn ${this.difficulty === 'heroique' ? 'on' : ''}" data-diff="heroique" data-tip="Ennemis +14 % de PV et de dégâts. Pour les groupes rodés.">Héroïque</button>
       </div>
-      <div class="cards">${Object.values(ENCOUNTERS).map(e => `<button class="card" data-enc="${e.id}"><b>${esc(e.name)}</b><span>${esc(e.subtitle)}</span></button>`).join('')}</div>
-      <div class="key-card">
+      <div class="party-pick"><span>Groupe (${this.profile.party.length}/${PARTY_SIZE}) :</span>${HERO_KINDS.map(k => {
+        const on = this.profile.party.includes(k);
+        return `<button class="pp ${on ? 'on' : ''}" data-party="${k}" data-tip="${esc(`<b>${TEMPLATES[k].name}</b> — ${SPEC[k]}<br>${on ? 'Clic : retirer du groupe' : 'Clic : ajouter au groupe'}`)}"><img src="${PORTRAITS[k]}" alt="">${esc(TEMPLATES[k].name)}</button>`;
+      }).join('')}${ready ? '' : '<em>Choisissez 4 héros.</em>'}</div>
+      <div class="cards ${ready ? '' : 'locked'}">${Object.values(ENCOUNTERS).map(e => `<button class="card" data-enc="${e.id}"><b>${esc(e.name)}</b><span>${esc(e.subtitle)}</span></button>`).join('')}</div>
+      <div class="key-card ${ready ? '' : 'locked'}">
         <div class="key-card-head"><b>Mythique+ — ${esc(DUNGEON.name)} <span class="key-lvl">+${k.level}</span></b>
           <span>3 salles à la suite · limite ${DUNGEON.limit} tours · ennemis : base Normal +${Math.round((keyScale(k.level) - 1) * 100)} %${k.best ? ` · record +${k.best}` : ''}</span></div>
         <div class="affixes">${this.affixChips(k.affixes)}</div>
@@ -406,18 +413,20 @@ export class Hud {
         <h3>Comment jouer</h3>
         <ul>
           <li><b>Frise</b> (en haut) : l’ordre des tours. Les actions <b>Rapides</b> vous font rejouer plus tôt, les <b>Lourdes</b> plus tard.</li>
-          <li>À votre tour : <b>un déplacement</b> (cases bleues, clic) et <b>une action</b> (touches 1–6), dans l’ordre que vous voulez.</li>
+          <li>À votre tour : <b>un déplacement</b> (cases bleues, clic) et <b>une action</b> (touches 1–7), dans l’ordre que vous voulez.</li>
           <li><b>Armez une réaction</b> (Q / E) avant de finir : elle se déclenche seule pendant le tour adverse (interruption, interposition…).</li>
           <li>Les ennemis <b>affichent leurs intentions</b>. Les cases rouges annoncent une attaque : bougez, interrompez ou protégez.</li>
           <li><b>Combos</b> : Exposé → critique, Ralenti ×2 → Gelé → Éclat de glace, Saignement → Exécution, flanc (allié à l’opposé) → critique.</li>
+          <li>Le <b>Chasseur</b> gagne de la Traque en alternant tir et corps à corps ; son <b>Fauve</b> agit juste après lui (touche 7 : lui ordonner de garder un allié).</li>
           <li>Le Guerrier contrôle sa <b>zone</b> : un ennemi à son contact qui frappe ailleurs ou s’éloigne est sanctionné.</li>
           <li>Clic droit / Échap : annuler · Espace : fin du tour · A : pilote automatique.</li>
         </ul>
       </div></div>`;
-    o.querySelectorAll<HTMLElement>('[data-enc]').forEach(el => el.onclick = () => this.act.startEncounter(el.dataset.enc!));
+    o.querySelectorAll<HTMLElement>('[data-enc]').forEach(el => el.onclick = () => ready && this.act.startEncounter(el.dataset.enc!));
+    o.querySelectorAll<HTMLElement>('[data-party]').forEach(el => el.onclick = () => { toggleParty(this.profile, el.dataset.party!); $('tooltip').style.display = 'none'; this.showMenu(); });
     o.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { this.difficulty = el.dataset.diff as Difficulty; this.showMenu(); });
     o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions();
-    o.querySelector<HTMLElement>('[data-key]')!.onclick = () => this.act.startKey();
+    o.querySelector<HTMLElement>('[data-key]')!.onclick = () => ready && this.act.startKey();
   }
 
   // ───────────────────────── Mythique+ : écrans ─────────────────────────

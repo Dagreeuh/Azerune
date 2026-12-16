@@ -46,7 +46,7 @@ export class Controller {
 
   start(id: string) {
     this.hud.run = null;
-    this.launch(Battle.create(ENCOUNTERS[id], this.seed(), this.hud.difficulty, loadouts(this.hud.profile)));
+    this.launch(Battle.create(ENCOUNTERS[id], this.seed(), this.hud.difficulty, loadouts(this.hud.profile), undefined, this.hud.profile.party));
   }
 
   /** Lance la clé Mythique+ en poche : 3 salles à la suite. */
@@ -59,7 +59,7 @@ export class Controller {
   /** Salle en cours de la clé (nouveau combat : PV et ressources à neuf). */
   startRoom() {
     const r = this.hud.run!;
-    this.launch(Battle.create(ENCOUNTERS[DUNGEON.rooms[r.room]], this.seed(), 'normal', loadouts(this.hud.profile), { level: r.level, affixes: r.affixes }), r.room > 0 || r.wipes > 0);
+    this.launch(Battle.create(ENCOUNTERS[DUNGEON.rooms[r.room]], this.seed(), 'normal', loadouts(this.hud.profile), { level: r.level, affixes: r.affixes }, this.hud.profile.party), r.room > 0 || r.wipes > 0);
   }
 
   private launch(b: Battle, keepMeter = false) {
@@ -225,7 +225,7 @@ export class Controller {
     if (e.key === 'Escape') this.cancel();
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.endTurn(); }
     else if (e.key === 'a' || e.key === 'A') this.autoHero();
-    else if (u && /^[1-6]$/.test(e.key)) this.selectAbility(u.abilities[Number(e.key) - 1]);
+    else if (u && /^[1-7]$/.test(e.key)) this.selectAbility(u.abilities[Number(e.key) - 1]);
     else if (u && (e.key === 'q' || e.key === 'Q') && u.reactions[0]) this.toggleReaction(u.reactions[0]);
     else if (u && (e.key === 'e' || e.key === 'E') && u.reactions[1]) this.toggleReaction(u.reactions[1]);
   }

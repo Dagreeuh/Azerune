@@ -262,3 +262,11 @@ button { font-family: inherit; font-variant-ligatures: none; color: inherit; cur
 .key-go:hover { background: #a84d18; }
 .end .sub b.key-lvl { font-size: 16px; }
 .key-card-head .key-lvl { font-size: 17px; color: #ffb347; }
+.hero-card.pet { margin-left: 18px; padding-top: 3px; padding-bottom: 3px; }
+.hero-card.pet .portrait { transform: scale(0.8); }
+.party-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; color: var(--muted); font-size: 13px; }
+.party-pick em { color: #ff9f9f; font-style: normal; }
+.pp { display: flex; align-items: center; gap: 4px; padding: 3px 8px 3px 3px; border: 2px solid var(--edge-hi); background: #1d1526; color: var(--muted); font-size: 13px; opacity: .65; }
+.pp img { width: 28px; height: 28px; image-rendering: pixelated; }
+.pp.on { border-color: #ffb347; background: #3a2547; color: #ffe0b0; opacity: 1; }
+.locked { opacity: .45; pointer-events: none; }

@@ -53,6 +53,19 @@ export const TEMPLATES: Record<string, UnitTemplate> = {
     abilities: ['trait', 'onde', 'eclat', 'tempete', 'transfert', 'relever'],
     reactions: ['dissipation', 'carapace'], initiative: 50,
   },
+  chasseur: {
+    kind: 'chasseur', name: 'Chasseur', team: 'hero', role: 'melee',
+    hp: 260, power: 75, armor: 0, move: 4,
+    resource: { kind: 'traque', start: 0, max: 5 },
+    abilities: ['tirVise', 'taillade', 'harpon', 'piegeGlace', 'assautSauvage', 'relever', 'ordreGarde'],
+    reactions: ['tirCouverture', 'bondArriere'], initiative: 45,
+  },
+  /** Compagnon du Chasseur : statistiques dérivées de celles de son maître (K.fauveHp, K.fauvePower). */
+  fauve: {
+    kind: 'fauve', name: 'Fauve', team: 'hero', role: 'pet',
+    hp: 100, power: 40, armor: 0.15, move: 4,
+    abilities: ['morsure'], initiative: 999,
+  },
 
   brute: {
     kind: 'brute', name: 'Brute', team: 'enemy', role: 'enemy',

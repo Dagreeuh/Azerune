@@ -22,6 +22,7 @@ export const ARMOR_TYPE: Record<string, { name: string; value: number }> = {
   voleur: { name: 'Cuir', value: 0.15 },
   pretre: { name: 'Tissu', value: 0.08 },
   mage: { name: 'Tissu', value: 0.08 },
+  chasseur: { name: 'Mailles', value: 0.25 },
 };
 
 // ───────────── effets ─────────────
@@ -67,6 +68,11 @@ export const STARTER: Record<string, Item[]> = {
     starter('mage', 'armure', 'Robe d’étudiant', { hp: 60, armor: ARMOR_TYPE.mage.value, stats: { haste: 5 } }),
     starter('mage', 'bijou', 'Orbe fêlé', { stats: { crit: 5, mastery: 10, versa: 5 } }),
   ],
+  chasseur: [
+    starter('chasseur', 'arme', 'Arc et hachettes de pisteur', { power: 20, stats: { crit: 10, mastery: 10 } }),
+    starter('chasseur', 'armure', 'Cotte de mailles rapiécée', { hp: 60, armor: ARMOR_TYPE.chasseur.value, stats: { haste: 5 } }),
+    starter('chasseur', 'bijou', 'Croc monté en pendentif', { stats: { crit: 10, versa: 10 } }),
+  ],
 };
 
 export const defaultLoadout = (cls: string): HeroLoadout => ({ talents: [], items: STARTER[cls] ?? [] });
@@ -92,6 +98,7 @@ const BASE_NAME: Record<string, Record<Slot, string>> = {
   pretre: { arme: 'Sceptre', armure: 'Robe brodée', bijou: 'Médaillon' },
   voleur: { arme: 'Lames jumelles', armure: 'Brigandine', bijou: 'Anneau d’ombre' },
   mage: { arme: 'Bâton runique', armure: 'Robe d’arcaniste', bijou: 'Focalisateur' },
+  chasseur: { arme: 'Arc de traque', armure: 'Haubert', bijou: 'Talisman de croc' },
 };
 const SUFFIX: Record<SecStat, string> = { crit: 'de précision', haste: 'de célérité', mastery: 'de maîtrise', versa: 'de polyvalence' };
 

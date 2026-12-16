@@ -111,6 +111,7 @@
   - Assaut sauvage (L, 3 Traque) : gros coup en mêlée, ×1,5 si la cible saigne.
   - Réactions : Bond arrière (frappé en mêlée → recule de 2 cases, l'attaquant est Ralenti) · Tir de couverture (ennemi arrivant au contact d'un allié → Tir visé gratuit −50 %).
   - Maîtrise : dégâts de la première attaque après un changement de portée.
+  - 🟡 Règle de prototypage : la morsure du Fauve donne +1 Traque si le Chasseur a **tiré** pendant ce tour (elle ne compte pas dans la suite des portées du Chasseur, sinon un Chasseur qui ne fait que tirer gagnerait 2 Traque par tour). L'IA ennemie ne cible pas le Fauve en priorité ; les attaques de zone le touchent. « Garder » est un ordre gratuit (touche 7).
 
   **Druide du Renouveau** (soigneur, cuir) — *Sève (max 5) : +1 à chaque floraison.*
   - Nouvel état allié **Régénération** : soin par tour pendant 3 tours ; arrivée à terme sans être consommée → **floraison**.
@@ -122,6 +123,15 @@
   - Réactions : Peau d'écorce (allié à portée attaqué → −30 % sur ce coup, CD 3) · Renaissance (relève à distance, portée 4, une fois par combat).
   - Maîtrise : Régénérations plus fortes sur les alliés sous 50 %.
 
+- ✅ Talents des nouvelles classes (gain · *prix*) :
+
+  | Spé | Rang 1 | Rang 2 | Rang 3 |
+  |---|---|---|---|
+  | Chaman | Totems durables : 4 tours · *recharge des totems +1* / Reflux chargé : Reflux +2 Flux · *1 seule pulsation* | Entrave profonde : rayon 2 · *recharge 5* / Totem de pierre : −15 % de dégâts à 1 case · *soins des pulsations −30 %* | Vague focalisée : +40 % sous 50 % PV · *Chaîne de soins 4 Flux* / Grande marée : 5 rebonds, −10 % · *Vague de soins −20 %* |
+  | Chasseur | Rythme effréné : +2 Traque par changement · *même portée deux fois → Traque à 0* / Harpon barbelé : +1 Traque et Saignement · *recharge 4* | Piège en filet : Ralentit les adjacents · *1 seul piège* / Fauve gardien : encaisse 50 % pour l'allié gardé · *dégâts du Fauve −30 %* | Mise à mort : ×2 sur cible qui saigne, +25 Rupture · *4 Traque* / Tourbillon : tous les adjacents · *−30 %, plus de bonus de Saignement* |
+  | Druide | Croissance rapide : Régénération 2 tours · *soin total −33 %* / Éclosion fertile : compte comme floraison · *3 Sève* | Ronces étouffantes : 3 tours, interrompent · *recharge 4* / Écorce de fer : −50 % · *recharge 4* | Floraison concentrée : re-soin ×2 · *plus de propagation* / Semis : saute sur 2 alliés · *Régénération −20 %* |
+
+- ✅ **Composition du groupe** : 4 héros choisis dans le menu parmi les classes disponibles ; les cases de départ suivent la classe, sinon le rôle (le Chasseur prend celle du Voleur).
 - ✅ Personnalisation : **talents qui modifient les capacités** (barre de capacités fixe par spé).
 - ✅ Structure : **3 rangs de 2 choix** par spé ; modifiables hors combat ; tous ouverts dans le prototype (déblocage par niveau plus tard).
 - ✅ Principe des choix (approche C) : **chaque talent a un gain et un prix**, et chaque rang oppose deux situations, pour que le bon choix dépende du combat :
@@ -227,6 +237,7 @@
 6. ✅ Prototype : jouable (dossier `tactics/`), retours intégrés
 7. ✅ Talents et équipement : jouables dans le prototype (écran Champions, butin)
 8. 🟡 Mythique+ : Bastion des Cendres jouable (clé, affixes, limite de tours), en attente de retours
+9. 🟡 Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; Chaman puis Druide à suivre
 
 ### Périmètre du prototype ✅
 

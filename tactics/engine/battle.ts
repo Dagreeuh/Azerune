@@ -19,6 +19,26 @@ const TIER_RANK: Record<Tier, number> = { R: 0, N: 1, L: 2 };
 /** Origine des dégâts « hors capacité » pour le compteur. */
 const KIND_CAUSE: Record<string, string> = { fire: 'feu', bleed: 'saignement', frost: 'grele', sanction: 'sanction', riposte: 'riposte' };
 const INTERRUPTS = ['heurtInterruptif', 'coupSec', 'dissipation'];
+/** Case de départ « par défaut » de chaque rôle, d'après la classe pilote qui l'occupait. */
+const ROLE_SLOT: Record<string, string> = { tank: 'guerrier', healer: 'pretre', melee: 'voleur', ranged: 'mage' };
+/** Attaques du Chasseur et leur portée (1 : corps à corps, 2 : distance) pour la Traque. */
+const HUNT_RANGE: Record<string, number> = { tirVise: 2, harpon: 2, taillade: 1, assautSauvage: 1 };
+
+/** Place les héros du groupe sur les cases de départ de la rencontre (par classe, sinon par rôle). */
+export function heroPlacement(enc: EncounterDef, party: string[]): [string, Pos][] {
+  const slots = { ...enc.heroes };
+  const out: [string, Pos][] = [];
+  const rest: string[] = [];
+  for (const k of party) if (slots[k]) { out.push([k, slots[k]]); delete slots[k]; } else rest.push(k);
+  for (const k of rest) {
+    const pref = ROLE_SLOT[TEMPLATES[k].role];
+    const key = pref && slots[pref] ? pref : Object.keys(slots)[0];
+    if (!key) continue;
+    out.push([k, slots[key]]);
+    delete slots[key];
+  }
+  return out;
+}
 export const hasteFactor = (h: number) => 100 / (100 + (100 * h) / (h + 100));
 
 export interface Check { ok: boolean; reason?: string }
@@ -43,7 +63,7 @@ export class Battle {
   constructor(state: BattleState) { this.s = state; }
 
   // ───────────────────────── création ─────────────────────────
-  static create(enc: EncounterDef, seed = 1, difficulty: Difficulty = 'normal', loadouts: Record<string, HeroLoadout> = {}, mythic?: MythicMods): Battle {
+  static create(enc: EncounterDef, seed = 1, difficulty: Difficulty = 'normal', loadouts: Record<string, HeroLoadout> = {}, mythic?: MythicMods, party: string[] = Object.keys(enc.heroes)): Battle {
     const blocked: boolean[] = [];
     const braziers: Pos[] = [];
     for (let y = 0; y < enc.height; y++) for (let x = 0; x < enc.width; x++) {
@@ -57,12 +77,14 @@ export class Battle {
       outcome: 'ongoing', turn: 0, seq: 0, difficulty: mythic ? 'normal' : difficulty, mythic, downs: 0,
     };
     const b = new Battle(s);
-    for (const [kind, pos] of Object.entries(enc.heroes)) b.spawn(kind, pos, kind, undefined, loadouts[kind] ?? defaultLoadout(kind));
+    for (const [kind, pos] of heroPlacement(enc, party)) b.spawn(kind, pos, kind, undefined, loadouts[kind] ?? defaultLoadout(kind));
     const counts: Record<string, number> = {};
     for (const e of enc.enemies) {
       counts[e.kind] = (counts[e.kind] ?? 0) + 1;
       b.spawn(e.kind, e.pos, `${e.kind}-${counts[e.kind]}`);
     }
+    // compagnons en dernier, pour ne pas occuper une case de départ
+    for (const h of b.heroes()) if (h.kind === 'chasseur') b.spawnPet(h);
     (b.s as BattleState & { summonPoints?: Pos[] }).summonPoints = enc.summonPoints;
     return b;
   }
@@ -91,6 +113,19 @@ export class Battle {
     return u;
   }
 
+  /** Fauve du Chasseur : hors frise, à côté de son maître. */
+  spawnPet(owner: Unit): Unit | undefined {
+    const pos = this.freeAdjacent(owner.pos, owner.pos);
+    if (!pos) return undefined;
+    const f = this.spawn('fauve', pos, `${owner.id}-fauve`, Infinity);
+    f.pet = true;
+    f.ownerId = owner.id;
+    f.maxHp = f.hp = Math.round(owner.maxHp * K.fauveHp);
+    f.power = Math.round(owner.power * K.fauvePower);
+    owner.petId = f.id;
+    return f;
+  }
+
   // ───────────────────────── utilitaires ─────────────────────────
   emit(e: BattleEvent) { this.ev.push(e); }
   private flush(): BattleEvent[] { const e = this.ev; this.ev = []; return e; }
@@ -103,6 +138,8 @@ export class Battle {
   unit(id: string | undefined | null): Unit | undefined { return id ? this.s.units.find(u => u.id === id) : undefined; }
   current(): Unit | undefined { return this.unit(this.s.currentId); }
   alive(team?: 'hero' | 'enemy'): Unit[] { return this.s.units.filter(u => u.state === 'alive' && (!team || u.team === team)); }
+  /** Héros vivants, compagnons exclus. */
+  heroes(): Unit[] { return this.s.units.filter(u => u.state === 'alive' && u.team === 'hero' && !u.pet); }
   status(u: Unit, id: StatusId) { return u.statuses.find(st => st.id === id); }
   has(u: Unit, id: StatusId) { return u.statuses.some(st => st.id === id); }
   affix(id: string): boolean { return !!this.s.mythic?.affixes.includes(id); }
@@ -131,6 +168,8 @@ export class Battle {
     if (id === 'ruse' && t('ruseAveuglante')) return { ...d, cd: 3 };
     if (id === 'glissement' && t('pasOmbre')) return { ...d, cd: 2, tier: 'N' };
     if (id === 'tempete' && t('tempeteInstantanee')) return { ...d, cast: undefined, cost: 4 };
+    if (id === 'harpon' && t('harponBarbele')) return { ...d, cd: 4 };
+    if (id === 'assautSauvage' && t('miseAMort')) return { ...d, cost: 4 };
     return d;
   }
 
@@ -175,7 +214,7 @@ export class Battle {
   private pickNext(): Unit | undefined {
     let best: Unit | undefined;
     for (const u of this.s.units) {
-      if (u.state === 'dead') continue;
+      if (u.state === 'dead' || u.pet) continue;
       if (!best || u.nextAt < best.nextAt - 1e-9 || (Math.abs(u.nextAt - best.nextAt) < 1e-9 && u.team === 'hero' && best.team !== 'hero')) best = u;
     }
     return best;
@@ -201,6 +240,7 @@ export class Battle {
     s.time = u.nextAt; s.currentId = u.id; s.turn++; u.turnCount++;
     u.moved = false; u.actions = 1; u.usedTier = null; u.momentumUsed = false; u.sanctioned = false; u.armed = null;
     u.aiState.moveLen = 0;
+    u.aiState.turnRange = 0;
     for (const o of s.units) {
       const g = o.statuses.find(st => st.id === 'garde' && st.sourceId === u.id);
       if (g) this.removeStatus(o, 'garde');
@@ -288,7 +328,7 @@ export class Battle {
   checkOutcome() {
     if (this.s.outcome !== 'ongoing') return;
     if (this.alive('enemy').length === 0) this.s.outcome = 'victory';
-    else if (this.alive('hero').length === 0) this.s.outcome = 'defeat';
+    else if (this.heroes().length === 0) this.s.outcome = 'defeat';
     if (this.s.outcome !== 'ongoing') this.emit({ t: 'end', outcome: this.s.outcome });
   }
 
@@ -309,11 +349,46 @@ export class Battle {
 
   moveUnit(u: Unit, path: Pos[]) {
     if (path.length < 2) return;
+    // piège du Chasseur : l'ennemi s'arrête sur la case piégée
+    let trap: Zone | undefined;
+    if (u.team === 'enemy') {
+      const i = path.findIndex((p, k) => k > 0 && this.zonesAt(p, 'piege').length > 0);
+      if (i > 0) { trap = this.zonesAt(path[i], 'piege')[0]; path = path.slice(0, i + 1); }
+    }
     u.pos = { ...path[path.length - 1] };
     u.moved = true;
     u.aiState.moveLen = (u.aiState.moveLen ?? 0) + path.length - 1;
     this.emit({ t: 'move', unitId: u.id, path });
     if (this.tal(u, 'ancrage') && u.resource?.cur) { this.gainResource(u, -2); this.label(u, 'Ancrage rompu'); }
+    if (trap) this.springTrap(trap, u);
+    if (u.team === 'enemy' && u.state === 'alive') this.coverFire(u);
+  }
+
+  /** Déclenche un piège de glace sous un ennemi. */
+  springTrap(z: Zone, e: Unit) {
+    this.s.zones = this.s.zones.filter(o => o !== z);
+    this.emit({ t: 'zoneRemove', zoneId: z.id });
+    const owner = this.unit(z.ownerId);
+    this.label(e, 'Piège !');
+    if (e.boss) this.addRupture(owner ?? null, e, 40);
+    else {
+      this.removeStatus(e, 'ralenti');
+      // posé pendant le tour de l'ennemi : il reste Gelé jusqu'à la fin de son prochain tour
+      this.addStatus(e, 'gele', this.s.currentId === e.id ? 2 : 1);
+      if (owner) this.combo(owner, 'Piégé !', 10);
+    }
+    if (owner && this.tal(owner, 'piegeFilet')) for (const o of this.alive('enemy')) if (o.id !== e.id && dist(o.pos, e.pos) === 1) this.applyChill(owner, o);
+  }
+
+  /** Tir de couverture : un ennemi arrive au contact d'un allié du Chasseur. */
+  private coverFire(e: Unit) {
+    if (!this.heroes().some(h => dist(h.pos, e.pos) === 1)) return;
+    const r = REACTIONS.tirCouverture;
+    const h = this.heroes().find(o => o.armed === r.id && !this.has(o, 'gele') && dist(o.pos, e.pos) <= r.range && hasLos(this.s, o.pos, e.pos));
+    if (!h) return;
+    h.armed = null;
+    this.emit({ t: 'reaction', unitId: h.id, reactionId: r.id, targetId: e.id });
+    this.as('tirCouverture', () => this.hit(h, e, K.tirVise * K.couverture));
   }
 
   teleport(u: Unit, to: Pos) {
@@ -325,7 +400,12 @@ export class Battle {
   canUse(u: Unit, id: string): Check {
     const d = this.ab(u, id);
     if (!d) return { ok: false, reason: 'Inconnue' };
-    if (u.actions <= 0) return { ok: false, reason: 'Action déjà utilisée' };
+    if (u.actions <= 0 && !d.free) return { ok: false, reason: 'Action déjà utilisée' };
+    if (id === 'ordreGarde') {
+      const pet = this.unit(u.petId);
+      if (!pet) return { ok: false, reason: 'Pas de Fauve' };
+      if (pet.state !== 'alive') return { ok: false, reason: `Le Fauve revient dans ${pet.aiState.respawn ?? 0} tour(s)` };
+    }
     if ((u.cooldowns[id] ?? 0) > 0) return { ok: false, reason: `Recharge : ${u.cooldowns[id]} tour(s)` };
     if (u.team === 'hero' && u.cast) return { ok: false, reason: 'Incantation en cours' };
     if (d.cost && u.resource && u.resource.cur < d.cost) return { ok: false, reason: 'Ressource insuffisante' };
@@ -346,9 +426,9 @@ export class Battle {
     });
     switch (d.target) {
       case 'self': return [from];
-      case 'enemy': return s.units.filter(o => o.state === 'alive' && o.team !== u.team && inRange(o.pos) && (id !== 'glissement' || freeAdj(o.pos))).map(o => o.pos);
+      case 'enemy': return s.units.filter(o => o.state === 'alive' && o.team !== u.team && inRange(o.pos) && (!['glissement', 'harpon'].includes(id) || freeAdj(o.pos))).map(o => o.pos);
       case 'ally': return s.units.filter(o => o.state === 'alive' && o.team === u.team && o.id !== u.id && inRange(o.pos) && (id !== 'bond' || freeAdj(o.pos))).map(o => o.pos);
-      case 'allyOrSelf': return s.units.filter(o => o.state === 'alive' && o.team === u.team && (o.id === u.id ? true : inRange(o.pos))).map(o => (o.id === u.id ? from : o.pos));
+      case 'allyOrSelf': return s.units.filter(o => o.state === 'alive' && o.team === u.team && !(id === 'ordreGarde' && o.pet) && (o.id === u.id ? true : inRange(o.pos))).map(o => (o.id === u.id ? from : o.pos));
       case 'downedAlly': return s.units.filter(o => o.state === 'downed' && o.team === u.team && dist(from, o.pos) <= d.range).map(o => o.pos);
       case 'cell':
       case 'emptyCell': {
@@ -415,7 +495,8 @@ export class Battle {
     const u = this.current();
     if (!u || !this.isHeroTurn()) return [];
     this.finishTurn(u);
-    this.advance();
+    if (u.petId) this.petTurn(u);
+    if (this.s.outcome === 'ongoing') this.advance();
     return this.flush();
   }
 
@@ -462,8 +543,10 @@ export class Battle {
   executeAbility(u: Unit, d: AbilityDef, target: Pos) {
     const mult = this.mageMult(u);
     this.payCost(u, d);
-    u.actions--;
-    if (!u.usedTier || TIER_RANK[d.tier] > TIER_RANK[u.usedTier]) u.usedTier = d.tier;
+    if (!d.free) {
+      u.actions--;
+      if (!u.usedTier || TIER_RANK[d.tier] > TIER_RANK[u.usedTier]) u.usedTier = d.tier;
+    }
     const tu = unitAt(this.s, target) ?? this.s.units.find(o => o.state === 'downed' && eq(o.pos, target));
     this.emit({ t: 'ability', unitId: u.id, abilityId: d.id, target, targetId: tu?.id });
     if (d.cast) {
@@ -478,7 +561,7 @@ export class Battle {
 
   embraseCells(): Pos[] {
     const cells: Pos[] = [];
-    for (const h of this.alive('hero')) {
+    for (const h of this.heroes()) {
       cells.push({ ...h.pos });
       const side = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }].map(d => ({ x: h.pos.x + d.x, y: h.pos.y + d.y }))
         .find(p => inBounds(this.s, p) && !isBlocked(this.s, p) && !cells.some(c => eq(c, p)));
@@ -617,6 +700,48 @@ export class Battle {
         u.aiState.blinked = 1;
         if (this.tal(u, 'espritVif')) this.gainResource(u, 1);
         break;
+      // Chasseur
+      case 'tirVise': if (t) { const m = this.huntAttack(u, t, d.id); this.hit(u, t, K.tirVise * m); } break;
+      case 'taillade': if (t) {
+        const m = this.huntAttack(u, t, d.id);
+        this.hit(u, t, K.taillade * m, { melee: true });
+        if (t.state === 'alive') this.bleed(u, t);
+      } break;
+      case 'harpon': if (t) {
+        const m = this.huntAttack(u, t, d.id);
+        this.hit(u, t, K.harpon * m);
+        if (this.tal(u, 'harponBarbele')) { this.gainResource(u, 1); if (t.state === 'alive') this.bleed(u, t); }
+        const dest = dist(u.pos, t.pos) > 1 ? this.freeAdjacent(t.pos, u.pos) : undefined;
+        if (dest) this.dash(u, dest);
+      } break;
+      case 'piegeGlace': {
+        const max = this.tal(u, 'piegeFilet') ? 1 : 2;
+        const mine = this.s.zones.filter(z => z.kind === 'piege' && z.ownerId === u.id);
+        for (const z of mine.slice(0, Math.max(0, mine.length - max + 1))) {
+          this.s.zones = this.s.zones.filter(o => o !== z);
+          this.emit({ t: 'zoneRemove', zoneId: z.id });
+        }
+        this.addZone('piege', [target], 400, 0, u);
+      } break;
+      case 'assautSauvage': if (t) {
+        const m = this.huntAttack(u, t, d.id);
+        if (this.tal(u, 'tourbillon')) {
+          for (const e of this.alive('enemy').filter(o => dist(o.pos, u.pos) === 1)) this.hit(u, e, K.assaut * 0.7 * m, { melee: true });
+        } else {
+          const bleeding = this.has(t, 'saignement');
+          const mort = this.tal(u, 'miseAMort');
+          if (bleeding) this.combo(u, 'Curée !', 10);
+          this.hit(u, t, K.assaut * m * (bleeding ? (mort ? 2 : K.assautSaignement) : 1), { melee: true });
+          if (mort && t.boss && t.state === 'alive') this.addRupture(u, t, 25);
+        }
+      } break;
+      case 'ordreGarde': if (t) {
+        const pet = this.unit(u.petId)!;
+        const cur = this.s.units.find(o => o.statuses.some(st => st.id === 'veille' && st.sourceId === pet.id));
+        if (cur) this.removeStatus(cur, 'veille');
+        if (cur?.id !== t.id) this.addStatus(t, 'veille', 999, { sourceId: pet.id });
+        else this.label(pet, 'Chasse !');
+      } break;
       case 'relever': {
         const dn = this.s.units.find(o => o.state === 'downed' && eq(o.pos, target));
         if (dn) {
@@ -643,6 +768,82 @@ export class Battle {
         break;
       case 'eruption': for (const h of this.alive('hero')) this.areaHit(u, h, d, K.eruption); break;
     }
+  }
+
+  /** Attaque du Chasseur : Traque sur changement de portée, bonus de Maîtrise. Renvoie le multiplicateur de dégâts. */
+  huntAttack(u: Unit, t: Unit, abilityId: string): number {
+    const range = HUNT_RANGE[abilityId];
+    const last = u.aiState.lastRange ?? 0;
+    u.lastTargetId = t.id;
+    u.aiState.lastRange = range;
+    u.aiState.turnRange = range;
+    if (last && last !== range) {
+      this.gainResource(u, this.tal(u, 'rythmeEffrene') ? 2 : 1);
+      this.label(u, 'Changement de portée');
+      return 1 + u.mastery / 100;
+    }
+    if (last === range && this.tal(u, 'rythmeEffrene') && u.resource?.cur) {
+      u.resource.cur = 0;
+      this.emit({ t: 'resource', unitId: u.id, cur: 0 });
+      this.label(u, 'Rythme brisé');
+    }
+    return 1;
+  }
+
+  /** Ajoute un cumul de Saignement (×3 au maximum). */
+  bleed(src: Unit, t: Unit) {
+    const b = this.status(t, 'saignement');
+    this.addStatus(t, 'saignement', 3, { sourceId: src.id, value: Math.round(K.saignementParCumul * src.power), stacks: Math.min(3, (b?.stacks ?? 0) + 1) });
+  }
+
+  /** Déplacement forcé en ligne droite (Harpon, Bond arrière) : ne consomme pas le déplacement. */
+  dash(u: Unit, to: Pos) {
+    const path = [{ ...u.pos }, { ...to }];
+    u.pos = { ...to };
+    this.emit({ t: 'move', unitId: u.id, path });
+  }
+
+  /** Tour du Fauve, juste après celui de son maître (ou retour s'il est tombé). */
+  private petTurn(owner: Unit) {
+    const pet = this.unit(owner.petId);
+    if (!pet || owner.state !== 'alive') return;
+    if (pet.state === 'dead') {
+      pet.aiState.respawn = (pet.aiState.respawn ?? K.fauveRetour) - 1;
+      if (pet.aiState.respawn > 0) return;
+      const pos = this.freeAdjacent(owner.pos, owner.pos);
+      if (!pos) return;
+      pet.state = 'alive'; pet.hp = pet.maxHp; pet.pos = { ...pos }; pet.statuses = []; pet.aiState.respawn = 0;
+      this.emit({ t: 'respawn', unitId: pet.id, pos, hp: pet.hp });
+      return;
+    }
+    for (const st of [...pet.statuses]) { st.turns--; if (st.turns <= 0) this.removeStatus(pet, st.id); }
+    const ward = this.s.units.find(o => o.state === 'alive' && o.statuses.some(st => st.id === 'veille' && st.sourceId === pet.id));
+    let target: Unit | undefined;
+    if (ward) {
+      target = this.alive('enemy').filter(e => dist(e.pos, ward.pos) <= 2)
+        .sort((a, b) => Number(b.intent?.targetId === ward.id) - Number(a.intent?.targetId === ward.id) || dist(a.pos, pet.pos) - dist(b.pos, pet.pos))[0];
+    } else {
+      const last = this.unit(owner.lastTargetId);
+      target = last?.state === 'alive' ? last : this.alive('enemy').sort((a, b) => dist(a.pos, owner.pos) - dist(b.pos, owner.pos))[0];
+    }
+    // déplacement : au contact de la cible, sinon auprès de l'allié gardé
+    const mv = this.effectiveMove(pet);
+    if (mv > 0) {
+      const reach = [...reachable(this.s, pet, mv, p => this.zonesAt(p, 'fire').length > 0).values()];
+      const goal = target ?? ward;
+      if (goal && dist(pet.pos, goal.pos) > 1) {
+        const near = (p: Pos) => (target ? dist(p, target.pos) : 0) + (ward ? dist(p, ward.pos) * (target ? 0.5 : 1) : 0);
+        const best = reach.filter(r => !ward || dist(r.pos, ward.pos) <= 1 || !target || dist(r.pos, target.pos) === 1)
+          .sort((a, b) => near(a.pos) - near(b.pos) || a.path.length - b.path.length)[0];
+        if (best && !eq(best.pos, pet.pos)) this.moveUnit(pet, best.path);
+      }
+    }
+    if (!target || target.state !== 'alive' || dist(pet.pos, target.pos) !== 1) return;
+    this.emit({ t: 'ability', unitId: pet.id, abilityId: 'morsure', target: { ...target.pos }, targetId: target.id });
+    this.as('morsure', () => this.hit(pet, target!, K.morsure * (this.tal(owner, 'fauveGardien') ? 0.7 : 1), { melee: true }));
+    // la morsure qui suit un tir du Chasseur compte comme un changement de portée
+    if (owner.aiState.turnRange === 2) { this.gainResource(owner, 1); this.label(owner, 'Traque'); }
+    this.checkOutcome();
   }
 
   taunt(src: Unit, e: Unit) {
@@ -688,7 +889,25 @@ export class Battle {
     if (w && w.id !== target.id) this.sanction(u, w);
     if (u.state !== 'alive') return;
     const final = this.resolveAttack(u, target, d);
-    if (final) this.hit(u, final, coef, { melee: d.melee });
+    if (!final) return;
+    this.hit(u, final, coef, { melee: d.melee });
+    if (d.melee && final.armed === 'bondArriere' && final.state === 'alive' && u.state === 'alive' && !this.has(final, 'gele')) this.leapBack(final, u);
+  }
+
+  /** Bond arrière : recule de 2 cases à l'opposé de l'attaquant, qui est Ralenti. */
+  private leapBack(h: Unit, from: Unit) {
+    h.armed = null;
+    this.emit({ t: 'reaction', unitId: h.id, reactionId: 'bondArriere', targetId: from.id });
+    let p = h.pos;
+    for (let i = 0; i < 2; i++) {
+      const next = DIRS.map(dd => ({ x: p.x + dd.x, y: p.y + dd.y }))
+        .filter(c => inBounds(this.s, c) && !isBlocked(this.s, c) && !unitAt(this.s, c) && dist(c, from.pos) > dist(p, from.pos))
+        .sort((a, b) => dist(b, from.pos) - dist(a, from.pos))[0];
+      if (!next) break;
+      p = next;
+    }
+    if (!eq(p, h.pos)) this.dash(h, p);
+    this.applyChill(h, from);
   }
 
   areaHit(u: Unit, h: Unit, d: AbilityDef, coef: number) {
@@ -831,6 +1050,14 @@ export class Battle {
       this.emit({ t: 'reaction', unitId: guard.id, reactionId: 'garde', targetId: tgt.id });
       tgt = guard;
     }
+    // Fauve gardien : le Fauve au contact encaisse la moitié des dégâts de l'allié qu'il garde
+    const veil = src && src.team !== tgt.team ? this.status(tgt, 'veille') : undefined;
+    const pet = veil && this.unit(veil.sourceId);
+    if (pet && pet.state === 'alive' && pet.id !== tgt.id && dist(pet.pos, tgt.pos) === 1 && this.tal(this.unit(pet.ownerId), 'fauveGardien')) {
+      this.hit(src, pet, coef * 0.5, { ...o, raw: o.raw !== undefined ? o.raw * 0.5 : undefined });
+      coef *= 0.5;
+      if (o.raw !== undefined) o = { ...o, raw: o.raw * 0.5 };
+    }
     let crit = !!o.forceCrit;
     if (!crit && !o.noCrit && src) {
       if (this.has(tgt, 'expose')) {
@@ -903,7 +1130,13 @@ export class Battle {
   private onZero(u: Unit) {
     u.cast = null;
     u.armed = null;
-    if (u.team === 'hero') {
+    if (u.pet) {
+      u.state = 'dead';
+      u.statuses = [];
+      u.aiState.respawn = K.fauveRetour;
+      for (const o of this.s.units) if (o.statuses.some(st => st.id === 'veille' && st.sourceId === u.id)) this.removeStatus(o, 'veille');
+      this.emit({ t: 'death', unitId: u.id });
+    } else if (u.team === 'hero') {
       u.state = 'downed';
       u.downedTurns = 2;
       this.s.downs++;
@@ -1007,7 +1240,7 @@ export class Battle {
 
   /** Ordre prévisionnel des prochains tours (pour la frise). */
   forecast(n = 10): { unitId: string; at: number }[] {
-    const sim = this.s.units.filter(u => u.state !== 'dead').map(u => ({ id: u.id, at: u.nextAt, step: Math.round(TIME_COST.N * u.speed * hasteFactor(u.haste)), hero: u.team === 'hero' }));
+    const sim = this.s.units.filter(u => u.state !== 'dead' && !u.pet).map(u => ({ id: u.id, at: u.nextAt, step: Math.round(TIME_COST.N * u.speed * hasteFactor(u.haste)), hero: u.team === 'hero' }));
     const cur = this.current();
     const out: { unitId: string; at: number }[] = [];
     if (cur && cur.state !== 'dead') {

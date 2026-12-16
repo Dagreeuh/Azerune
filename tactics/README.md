@@ -14,6 +14,8 @@ Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?com
 
 Compteur de dégâts à droite (Dégâts / Soins / Subis ; clic sur un héros pour le détail par capacité).
 
+Groupe : choisir 4 héros dans le menu (Guerrier, Prêtre, Voleur, Mage, Chasseur et son Fauve).
+
 Mythique+ : carte **Bastion des Cendres** du menu (3 salles à la suite, limite de tours, affixes ; la clé monte ou descend selon le temps).
 
 Talents, équipement et sac : bouton **Champions** du menu. Chaque victoire donne du butin ; le profil est conservé dans le navigateur (`localStorage`).
@@ -23,7 +25,7 @@ Talents, équipement et sac : bouton **Champions** du menu. Chaque victoire donn
 | Action | Commande |
 |---|---|
 | Se déplacer | clic sur une case bleue |
-| Capacités | touches `1` à `6` (ou clic), puis clic sur la cible |
+| Capacités | touches `1` à `7` (ou clic), puis clic sur la cible |
 | Réactions | `Q` / `E` (une seule armée par tour) |
 | Fin du tour | `Espace` |
 | Annuler | clic droit / `Échap` |
@@ -33,7 +35,7 @@ Talents, équipement et sac : bouton **Champions** du menu. Chaque victoire donn
 
 ```bash
 npm test                          # tests du moteur
-npm run sim -- gardienne 50 heroique a     # simulateur : rencontre, nombre, difficulté, talents (none|a|b|each)
+npm run sim -- gardienne 50 heroique a guerrier,pretre,chasseur,mage   # simulateur : rencontre, nombre, difficulté, talents (none|a|b|each), groupe
 npm run mythic -- 2 8 garnison   # Mythique+ simulé : niveau, nombre de clés, affixes
 npm run build                     # build de production dans dist/
 ```
