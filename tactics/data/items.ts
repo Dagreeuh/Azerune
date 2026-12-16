@@ -40,6 +40,9 @@ export const PERKS: Record<string, PerkDef> = {
   psautierAube: { id: 'psautierAube', name: 'Psautier de l’aube', slot: 'bijou', cls: 'pretre', ability: 'egide', legendary: true, desc: 'Égide protège aussi les alliés adjacents à la cible (50 % de la valeur).' },
   crocSilence: { id: 'crocSilence', name: 'Croc du silence', slot: 'arme', cls: 'voleur', ability: 'execution', legendary: true, desc: 'Une Exécution à 5 points de combo réinitialise Glissement.' },
   coeurHiver: { id: 'coeurHiver', name: 'Cœur de l’hiver', slot: 'arme', cls: 'mage', ability: 'trait', legendary: true, desc: 'Trait de givre rebondit sur un 2ᵉ ennemi à 3 cases (60 % des dégâts, Ralenti).' },
+  crocMeute: { id: 'crocMeute', name: 'Croc de la meute', slot: 'arme', cls: 'chasseur', ability: 'assautSauvage', legendary: true, desc: 'Assaut sauvage fait aussi mordre le Fauve : il bondit au contact de la cible, où qu’il soit.' },
+  conqueAbysses: { id: 'conqueAbysses', name: 'Conque des abysses', slot: 'bijou', cls: 'chaman', ability: 'reflux', legendary: true, desc: 'Reflux ne détruit plus le totem : il pulse et sa durée repart à zéro.' },
+  graineEpine: { id: 'graineEpine', name: 'Graine d’épine', slot: 'arme', cls: 'druide', ability: 'bourgeon', legendary: true, desc: 'Quand une de vos Régénérations fleurit, les ennemis adjacents à l’allié sont Ralentis (Gelés s’ils l’étaient déjà).' },
 };
 
 const EPIC_BY_SLOT: Record<Slot, string> = { arme: 'braiseVorace', armure: 'coeurBraise', bijou: 'sceauElan' };

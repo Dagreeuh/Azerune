@@ -162,7 +162,7 @@ export function playHeroTurn(b: Battle): BattleEvent[] {
             : id === 'totemSoin' || id === 'totemEntrave' ? totemScore(b, u, id, target)
             : id === 'bourgeon' || id === 'bosquet' ? regenScore(b, u, id, target)
             : id === 'ronces' ? roncesScore(b, u, target)
-            : score(b, u, b.preview(u, id, target, from), id) - (id === 'reflux' ? 25 * (b.unit(b.s.units.find(o => o.totem && o.pos.x === target.x && o.pos.y === target.y)?.id)?.aiState.life ?? 0) : 0);
+            : score(b, u, b.preview(u, id, target, from), id) - (id === 'reflux' && !b.perk(u, 'conqueAbysses') ? 25 * (b.unit(b.s.units.find(o => o.totem && o.pos.x === target.x && o.pos.y === target.y)?.id)?.aiState.life ?? 0) : 0);
           const sc = base - posPenalty;
           if (!best || sc > best.sc) best = { from, id, target, sc };
         }

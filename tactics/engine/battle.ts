@@ -762,7 +762,8 @@ export class Battle {
         this.pulse(t);
         if (!charged) this.pulse(t);
         else this.gainResource(u, 2);
-        this.despawn(t);
+        if (this.perk(u, 'conqueAbysses')) { t.aiState.life = this.tal(u, 'totemsDurables') ? 4 : K.totemVie; this.label(t, 'Marée montante'); }
+        else this.despawn(t);
       } break;
       // Chasseur
       case 'tirVise': if (t) { const m = this.huntAttack(u, t, d.id); this.hit(u, t, K.tirVise * m); } break;
@@ -798,6 +799,7 @@ export class Battle {
           this.hit(u, t, K.assaut * m * (bleeding ? (mort ? 2 : K.assautSaignement) : 1), { melee: true });
           if (mort && t.boss && t.state === 'alive') this.addRupture(u, t, 25);
         }
+        if (this.perk(u, 'crocMeute')) this.packBite(u, t);
       } break;
       case 'ordreGarde': if (t) {
         const pet = this.unit(u.petId)!;
@@ -907,6 +909,7 @@ export class Battle {
     if (!dr) return;
     this.label(t, 'Floraison');
     this.gainResource(dr, 1);
+    if (this.perk(dr, 'graineEpine')) for (const e of this.alive('enemy')) if (cheb(e.pos, t.pos) <= 1) this.applyChill(dr, e);
     if (!st.seed) return;
     if (this.tal(dr, 'floraisonConcentree')) {
       if (t.state === 'alive') this.as('floraison', () => this.heal(dr, t, 2 * this.regenTick(dr, t, st)));
@@ -955,6 +958,19 @@ export class Battle {
     const path = [{ ...u.pos }, { ...to }];
     u.pos = { ...to };
     this.emit({ t: 'move', unitId: u.id, path });
+  }
+
+  /** Croc de la meute : le Fauve bondit au contact de la cible de l'Assaut sauvage et la mord. */
+  private packBite(owner: Unit, t: Unit) {
+    const pet = this.unit(owner.petId);
+    if (!pet || pet.state !== 'alive' || t.state !== 'alive') return;
+    if (dist(pet.pos, t.pos) > 1) {
+      const dest = this.freeAdjacent(t.pos, pet.pos);
+      if (!dest) return;
+      this.dash(pet, dest);
+    }
+    this.emit({ t: 'ability', unitId: pet.id, abilityId: 'morsure', target: { ...t.pos }, targetId: t.id });
+    this.as('morsure', () => this.hit(pet, t, K.morsure * (this.tal(owner, 'fauveGardien') ? 0.7 : 1), { melee: true }));
   }
 
   /** Tour du Fauve, juste après celui de son maître (ou retour s'il est tombé). */

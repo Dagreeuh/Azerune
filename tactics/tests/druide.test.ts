@@ -182,3 +182,44 @@ describe('Druide du Renouveau', () => {
     }
   }, 120_000);
 });
+
+describe('Légendaires des nouvelles classes', () => {
+  it('Graine d’épine : la floraison ralentit les ennemis adjacents à l’allié', () => {
+    const b = arena({ druide: { x: 1, y: 2 }, guerrier: { x: 3, y: 3 } }, [{ kind: 'brute', pos: { x: 4, y: 4 } }, { kind: 'rodeur', pos: { x: 6, y: 6 } }]);
+    const d = b.unit('druide')!;
+    d.perks.push('graineEpine');
+    b.applyRegen(d, b.unit('guerrier')!, 0);
+    for (let i = 0; i < 3; i++) turn(b, 'guerrier');
+    expect(b.has(b.unit('brute-1')!, 'ralenti')).toBe(true);
+    expect(b.has(b.unit('rodeur-1')!, 'ralenti')).toBe(false);
+  });
+
+  it('Croc de la meute : le Fauve bondit et mord la cible de l’Assaut sauvage', () => {
+    const b = Battle.create({ id: 't', name: 'T', subtitle: '', width: 8, height: 8, map: Array(8).fill('........'), heroes: { chasseur: { x: 1, y: 1 } }, enemies: [{ kind: 'brute', pos: { x: 2, y: 1 } }] }, 1, 'heroique');
+    const h = b.unit('chasseur')!;
+    h.perks.push('crocMeute');
+    h.resource!.cur = 3;
+    const pet = b.unit(h.petId)!;
+    b.teleport(pet, { x: 7, y: 7 });
+    b.s.currentId = h.id; h.actions = 1;
+    const ev = b.useAbility('assautSauvage', { x: 2, y: 1 });
+    expect(Math.abs(pet.pos.x - 2) + Math.abs(pet.pos.y - 1)).toBe(1);
+    expect(ev.some(e => e.t === 'damage' && e.sourceId === pet.id)).toBe(true);
+  });
+
+  it('Conque des abysses : Reflux garde le totem et remet sa durée à zéro', () => {
+    const enc = { id: 't', name: 'T', subtitle: '', width: 8, height: 8, map: Array(8).fill('........'), heroes: { chaman: { x: 1, y: 2 } }, enemies: [{ kind: 'brute', pos: { x: 7, y: 7 } }] };
+    const b = Battle.create(enc, 1, 'heroique');
+    const c = b.unit('chaman')!;
+    c.perks.push('conqueAbysses');
+    b.s.currentId = c.id; c.actions = 1;
+    b.useAbility('totemSoin', { x: 2, y: 2 });
+    const tm = b.totemsOf(c)[0];
+    tm.aiState.life = 1;
+    c.actions = 1;
+    b.useAbility('reflux', tm.pos);
+    expect(tm.state).toBe('alive');
+    expect(tm.aiState.life).toBe(K.totemVie);
+    expect(c.resource!.cur).toBe(2);
+  });
+});

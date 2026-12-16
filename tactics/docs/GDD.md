@@ -172,7 +172,7 @@
   - Objets liés à une classe (butin personnel), répartis au hasard entre les 4 héros.
   - Butin : Avant-poste 1 objet (niv. 103 Normal / 108 Héroïque) ; Gardienne 2 objets (niv. 108 / 115).
   - Effets épiques (60 % des épiques) : Braise vorace (arme : critiques → Saignement), Cœur de braise (armure : bouclier la 1ʳᵉ fois sous 30 % PV), Sceau de l'élan (bijou : combos +5 Élan).
-  - Légendaires (Gardienne Héroïque seulement : la 1ʳᵉ victoire en garantit un, puis 15 %) : Cor du dernier rempart (Rempart provoque à 2 cases), Psautier de l'aube (Égide protège aussi les alliés adjacents à 50 %), Croc du silence (Exécution à 5 PC réinitialise Glissement), Cœur de l'hiver (Trait de givre rebondit sur un 2ᵉ ennemi).
+  - Légendaires (Gardienne Héroïque seulement : la 1ʳᵉ victoire en garantit un, puis 15 %) : Cor du dernier rempart (Rempart provoque à 2 cases), Psautier de l'aube (Égide protège aussi les alliés adjacents à 50 %), Croc du silence (Exécution à 5 PC réinitialise Glissement), Cœur de l'hiver (Trait de givre rebondit sur un 2ᵉ ennemi), Croc de la meute (Assaut sauvage fait aussi mordre le Fauve, qui bondit au contact de la cible), Conque des abysses (Reflux ne détruit plus le totem : il pulse et sa durée repart à zéro), Graine d'épine (à la floraison, les ennemis adjacents à l'allié sont Ralentis).
 
 ## 6. Races
 
