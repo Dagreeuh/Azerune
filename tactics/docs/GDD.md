@@ -101,7 +101,7 @@
   - Reflux (R, CD 3) : fait éclater un totem (2 pulsations immédiates).
   - Réactions : Totem salvateur (allié < 30 % → totem guérisseur à côté, CD long) · Cisaille (interruption portée 3, CD 3).
   - Maîtrise : puissance des pulsations.
-  - 🟡 Règles précisées au prototypage (à valider) : armure de **mailles** ; totems à 40 % des PV du Chaman ; « à 1 case » compte les diagonales (carré 3×3) ; Totem salvateur sans pulsation immédiate ; une pulsation d'entrave sur le boss donne +20 de Rupture au lieu du Ralenti.
+  - ✅ Règles précisées au prototypage : armure de **mailles** ; totems à 40 % des PV du Chaman ; « à 1 case » compte les diagonales (carré 3×3) ; Totem salvateur sans pulsation immédiate ; une pulsation d'entrave sur le boss donne +20 de Rupture au lieu du Ralenti.
 
   **Chasseur de Survie** (DPS hybride distance/mêlée, armure de **mailles**, nouveau type entre cuir et plaque) — *Traque (max 5) : +1 chaque fois que son attaque change de portée (tir ↔ mêlée).*
   - Compagnon **Fauve** : pion à part (≈ 40 % des PV du Chasseur), agit juste après lui sur la dernière cible frappée ; ordre « Garder » un allié ; tombé, il revient après 3 tours ; son attaque compte pour le changement de portée.
@@ -123,6 +123,7 @@
   - Bosquet (L, 4 Sève, CD long) : Régénération sur les alliés à 2 cases ou moins d'une case.
   - Réactions : Peau d'écorce (allié à portée attaqué → −30 % sur ce coup, CD 3) · Renaissance (relève à distance, portée 4, une fois par combat).
   - Maîtrise : Régénérations plus fortes sur les alliés sous 50 %.
+  - 🟡 Règles précisées au prototypage (à valider) : la Régénération soigne au début du tour du porteur et fleurit juste après son dernier soin ; « adjacent » compte les diagonales, comme pour les totems ; la Régénération qui a sauté fleurit (+1 Sève) sans sauter de nouveau ; Floraison concentrée = 2 soins de Régénération, seulement pour le Bourgeon ; Bosquet : losange à 2 cases (distance comme la Chaîne de soins), sans propagation ; Ronces : un ennemi qui entre dans la zone n'est touché qu'une fois par déplacement, et sur le boss le Ralenti donne +20 de Rupture ; Ronces étouffantes interrompent un ennemi qui **commence** une incantation dans la zone (boss : +40 de Rupture) ; Peau d'écorce protège aussi le Druide ; Renaissance relève l'allié dès qu'il tombe et ne compte pas comme une mise à terre en Mythique+ ; les soins du Druide ne visent ni le Fauve ni les totems.
 
 - ✅ Talents des nouvelles classes (gain · *prix*) :
 
@@ -238,7 +239,7 @@
 6. ✅ Prototype : jouable (dossier `tactics/`), retours intégrés
 7. ✅ Talents et équipement : jouables dans le prototype (écran Champions, butin)
 8. 🟡 Mythique+ : Bastion des Cendres jouable (clé, affixes, limite de tours), en attente de retours
-9. 🟡 Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; Druide à suivre
+9. 🟡 Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; **Druide du Renouveau** jouable (Régénération, floraison, Sève, Ronces, talents)
 
 ### Périmètre du prototype ✅
 

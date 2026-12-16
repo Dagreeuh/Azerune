@@ -67,6 +67,13 @@ export const TEMPLATES: Record<string, UnitTemplate> = {
     abilities: ['vagueSoins', 'totemSoin', 'totemEntrave', 'horion', 'chaineSoins', 'reflux', 'relever'],
     reactions: ['totemSalvateur', 'cisaille'], initiative: 52,
   },
+  druide: {
+    kind: 'druide', name: 'Druide', team: 'hero', role: 'healer',
+    hp: 220, power: 65, armor: 0, move: 3,
+    resource: { kind: 'seve', start: 0, max: 5 },
+    abilities: ['bourgeon', 'seveVive', 'ronces', 'eclosion', 'bosquet', 'relever'],
+    reactions: ['peauEcorce', 'renaissance'], initiative: 54,
+  },
   /** Totems du Chaman : PV dérivés de ceux de leur maître (K.totemHp). */
   totemSoin: { kind: 'totemSoin', name: 'Totem guérisseur', team: 'hero', role: 'pet', hp: 80, power: 0, armor: 0.3, move: 0, abilities: [], initiative: 999 },
   totemEntrave: { kind: 'totemEntrave', name: 'Totem d’entrave', team: 'hero', role: 'pet', hp: 80, power: 0, armor: 0.3, move: 0, abilities: [], initiative: 999 },

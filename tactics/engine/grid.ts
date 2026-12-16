@@ -104,6 +104,9 @@ export function areaCells(s: BattleState, kind: AreaKind | undefined, center: Po
       }
       break;
     }
+    case 'diamond2':
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2) add({ x: center.x + dx, y: center.y + dy });
+      break;
     case 'room':
       for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) add({ x, y });
       break;

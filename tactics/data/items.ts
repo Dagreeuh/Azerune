@@ -24,6 +24,7 @@ export const ARMOR_TYPE: Record<string, { name: string; value: number }> = {
   mage: { name: 'Tissu', value: 0.08 },
   chasseur: { name: 'Mailles', value: 0.25 },
   chaman: { name: 'Mailles', value: 0.25 },
+  druide: { name: 'Cuir', value: 0.15 },
 };
 
 // ───────────── effets ─────────────
@@ -79,6 +80,11 @@ export const STARTER: Record<string, Item[]> = {
     starter('chaman', 'armure', 'Broigne d’écailles', { hp: 60, armor: ARMOR_TYPE.chaman.value, stats: { mastery: 5 } }),
     starter('chaman', 'bijou', 'Coquillage poli', { stats: { crit: 10, mastery: 10, versa: 5 } }),
   ],
+  druide: [
+    starter('druide', 'arme', 'Bâton de saule', { power: 20, stats: { mastery: 15, haste: 5 } }),
+    starter('druide', 'armure', 'Tunique de peaux', { hp: 60, armor: ARMOR_TYPE.druide.value, stats: { haste: 5 } }),
+    starter('druide', 'bijou', 'Gland sculpté', { stats: { crit: 5, mastery: 10, versa: 10 } }),
+  ],
 };
 
 export const defaultLoadout = (cls: string): HeroLoadout => ({ talents: [], items: STARTER[cls] ?? [] });
@@ -106,6 +112,7 @@ const BASE_NAME: Record<string, Record<Slot, string>> = {
   mage: { arme: 'Bâton runique', armure: 'Robe d’arcaniste', bijou: 'Focalisateur' },
   chasseur: { arme: 'Arc de traque', armure: 'Haubert', bijou: 'Talisman de croc' },
   chaman: { arme: 'Masse des marées', armure: 'Broigne', bijou: 'Amulette de nacre' },
+  druide: { arme: 'Bâton noueux', armure: 'Tunique sylvestre', bijou: 'Graine d’ambre' },
 };
 const SUFFIX: Record<SecStat, string> = { crit: 'de précision', haste: 'de célérité', mastery: 'de maîtrise', versa: 'de polyvalence' };
 

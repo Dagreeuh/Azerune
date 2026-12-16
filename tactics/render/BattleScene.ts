@@ -40,6 +40,8 @@ const FX: Record<string, { kind: 'melee' | 'bolt' | 'beam' | 'self' | 'none'; co
   piegeGlace: { kind: 'beam', color: 0x8fd3ff }, assautSauvage: { kind: 'melee', color: 0xffa23a }, morsure: { kind: 'melee', color: 0xe8e0c8 },
   ordreGarde: { kind: 'beam', color: 0xa3e635 },
   vagueSoins: { kind: 'beam', color: 0x5df08a }, totemSoin: { kind: 'beam', color: 0x5df08a }, totemEntrave: { kind: 'beam', color: 0x8fd3ff },
+  bourgeon: { kind: 'beam', color: 0x86efac }, seveVive: { kind: 'beam', color: 0xbef264 }, ronces: { kind: 'beam', color: 0x65a30d },
+  eclosion: { kind: 'beam', color: 0xfde047 }, bosquet: { kind: 'beam', color: 0x86efac },
   horion: { kind: 'bolt', color: 0xc4b5fd }, chaineSoins: { kind: 'beam', color: 0x67e8f9 }, reflux: { kind: 'beam', color: 0x67e8f9 },
   coup: { kind: 'melee', color: 0xffffff }, coupLourd: { kind: 'melee', color: 0xff3b3b }, dague: { kind: 'melee', color: 0xff3b3b },
   frappeBoss: { kind: 'melee', color: 0xff6a1f }, traitCendre: { kind: 'bolt', color: 0xff8a2a }, voile: { kind: 'beam', color: 0xffb347 },
@@ -310,7 +312,7 @@ export class BattleScene extends Phaser.Scene {
     const live = new Set(this.b.s.zones.map(z => z.id));
     for (const [id, objs] of this.zoneFx) if (!live.has(id)) { objs.forEach(o => o.destroy()); this.zoneFx.delete(id); }
     for (const z of this.b.s.zones) {
-      const col = z.kind === 'fire' ? 0xff5a1f : z.kind === 'sanctuaire' ? 0xffe680 : z.kind === 'piege' ? 0x5fa8d3 : 0x9fd8ff;
+      const col = z.kind === 'fire' ? 0xff5a1f : z.kind === 'sanctuaire' ? 0xffe680 : z.kind === 'piege' ? 0x5fa8d3 : z.kind === 'ronces' ? 0x4d7c0f : 0x9fd8ff;
       for (const c of z.cells) {
         const x = this.ox + c.x * T, y = this.oy + c.y * T;
         this.zoneG.fillStyle(col, z.kind === 'fire' ? 0.32 : 0.18).fillRect(x + 1, y + 1, T - 2, T - 2);
@@ -323,6 +325,14 @@ export class BattleScene extends Phaser.Scene {
             this.zoneG.lineBetween(cx + i * 5, cy + 9, cx + i * 5 + 2, cy + 3);
           }
         }
+        if (z.kind === 'ronces') {
+          // tiges épineuses en croisillons
+          this.zoneG.lineStyle(2, 0x3f6212, 0.9);
+          this.zoneG.lineBetween(x + 6, y + T - 8, x + T - 8, y + 6);
+          this.zoneG.lineBetween(x + 8, y + 8, x + T - 6, y + T - 10);
+          this.zoneG.fillStyle(0xa3e635, 0.9);
+          for (const [dx, dy] of [[12, 30], [24, 18], [34, 10], [16, 14], [28, 26], [38, 34]]) this.zoneG.fillRect(x + dx * T / 48, y + dy * T / 48, 2, 2);
+        }
         if (z.kind === 'sanctuaire') {
           this.zoneG.lineStyle(2, col, 0.7).strokeCircle(x + T / 2, y + T / 2, 14);
           this.zoneG.lineStyle(1, col, 0.6).strokeRect(x + 4, y + 4, T - 8, T - 8);
@@ -331,7 +341,7 @@ export class BattleScene extends Phaser.Scene {
       if (!this.zoneFx.has(z.id)) {
         const objs: Phaser.GameObjects.GameObject[] = [];
         for (const c of z.cells) {
-          if (z.kind === 'piege') continue;
+          if (z.kind === 'piege' || z.kind === 'ronces') continue;
           if (z.kind === 'fire') {
             objs.push(this.add.particles(this.cx(c), this.cy(c) + 14, 'px2', {
               x: { min: -18, max: 18 }, speedY: { min: -60, max: -20 }, lifespan: { min: 300, max: 650 }, scale: { start: 1.5, end: 0 },

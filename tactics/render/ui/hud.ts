@@ -22,12 +22,13 @@ const RES: Record<string, { name: string; color: string; pips: boolean }> = {
   concentration: { name: 'Concentration', color: '#67e8f9', pips: true },
   traque: { name: 'Traque', color: '#f97316', pips: true },
   flux: { name: 'Flux', color: '#22d3ee', pips: true },
+  seve: { name: 'Sève', color: '#84cc16', pips: true },
 };
 const TIER: Record<string, string> = { R: `Rapide (${TIME_COST.R})`, N: `Normal (${TIME_COST.N})`, L: `Lourd (${TIME_COST.L})` };
-const SPEC: Record<string, string> = { guerrier: 'Protection', pretre: 'Prévention', voleur: 'Assassin', mage: 'Givre', chasseur: 'Survie', fauve: 'Compagnon', chaman: 'Marées' };
-const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b08a2e', voleur: '#4b2a63', mage: '#2a4790', chasseur: '#3f6b2e', chaman: '#2f6f73' };
+const SPEC: Record<string, string> = { guerrier: 'Protection', pretre: 'Prévention', voleur: 'Assassin', mage: 'Givre', chasseur: 'Survie', fauve: 'Compagnon', chaman: 'Marées', druide: 'Renouveau' };
+const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b08a2e', voleur: '#4b2a63', mage: '#2a4790', chasseur: '#3f6b2e', chaman: '#2f6f73', druide: '#4d6b24' };
 /** Couleur de classe des barres du compteur. */
-const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8', chasseur: '#a3e635', chaman: '#2dd4bf' };
+const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8', chasseur: '#a3e635', chaman: '#2dd4bf', druide: '#f59e0b' };
 const fmt = (n: number) => n.toLocaleString('fr-FR');
 
 export interface HudActions {
@@ -302,7 +303,7 @@ export class Hud {
         const r = REACTIONS[id];
         const cd = u.cooldowns[id] ?? 0;
         const rc = this.b.reactionCost(u, r);
-        const off = cd > 0 || (rc && (u.resource?.cur ?? 0) < rc) || u.statuses.some(s => s.id === 'gele');
+        const off = cd > 0 || (rc && (u.resource?.cur ?? 0) < rc) || u.statuses.some(s => s.id === 'gele') || (id === 'renaissance' && !!u.aiState.renaissance);
         return `<button class="reaction ${u.armed === id ? 'armed' : ''} ${off || this.locked ? 'off' : ''}" data-re="${id}" data-tip="${esc(`<b>${r.name}</b><br>${r.desc}${this.modNotes(u, id)}<br><small>Se déclenche automatiquement pendant le tour adverse. Une seule réaction par tour.</small>`)}">
           <span class="key">${i === 0 ? 'Q' : 'E'}</span>${esc(r.name)}${cd > 0 ? ` <span class="cd">${cd}</span>` : ''}</button>`;
       }).join('');
@@ -419,6 +420,7 @@ export class Hud {
           <li>Les ennemis <b>affichent leurs intentions</b>. Les cases rouges annoncent une attaque : bougez, interrompez ou protégez.</li>
           <li><b>Combos</b> : Exposé → critique, Ralenti ×2 → Gelé → Éclat de glace, Saignement → Exécution, flanc (allié à l’opposé) → critique.</li>
           <li>Le <b>Chasseur</b> gagne de la Traque en alternant tir et corps à corps ; son <b>Fauve</b> agit juste après lui (touche 7 : lui ordonner de garder un allié).</li>
+          <li>Le <b>Druide</b> pose des Régénérations : allées au bout, elles <b>fleurissent</b> (+1 Sève) et le Bourgeon saute sur l’allié blessé d’à côté.</li>
           <li>Le Guerrier contrôle sa <b>zone</b> : un ennemi à son contact qui frappe ailleurs ou s’éloigne est sanctionné.</li>
           <li>Clic droit / Échap : annuler · Espace : fin du tour · A : pilote automatique.</li>
         </ul>

@@ -14,7 +14,7 @@ Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?com
 
 Compteur de dégâts à droite (Dégâts / Soins / Subis ; clic sur un héros pour le détail par capacité).
 
-Groupe : choisir 4 héros dans le menu (Guerrier, Prêtre, Voleur, Mage, Chasseur et son Fauve, Chaman et ses totems).
+Groupe : choisir 4 héros dans le menu (Guerrier, Prêtre, Voleur, Mage, Chasseur et son Fauve, Chaman et ses totems, Druide).
 
 Mythique+ : carte **Bastion des Cendres** du menu (3 salles à la suite, limite de tours, affixes ; la clé monte ou descend selon le temps).
 

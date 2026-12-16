@@ -82,6 +82,20 @@ export const TALENTS: Record<string, Rank[]> = {
       { id: 'grandeMaree', name: 'Grande marée', ability: 'chaineSoins', desc: 'Chaîne de soins rebondit 5 fois et ne perd que 10 % par rebond. Prix : Vague de soins −20 %.' },
     ],
   ],
+  druide: [
+    [
+      { id: 'croissanceRapide', name: 'Croissance rapide', ability: 'bourgeon', desc: 'La Régénération dure 2 tours : elle fleurit plus souvent. Prix : soin total −33 %.' },
+      { id: 'eclosionFertile', name: 'Éclosion fertile', ability: 'eclosion', desc: 'L’Éclosion compte comme une floraison (+1 Sève, et la Régénération du Bourgeon saute). Prix : coûte 3 Sève.' },
+    ],
+    [
+      { id: 'roncesEtouffantes', name: 'Ronces étouffantes', ability: 'ronces', desc: 'Les Ronces durent 3 tours et interrompent l’ennemi qui y commence une incantation. Prix : recharge 4 tours.' },
+      { id: 'ecorceFer', name: 'Écorce de fer', ability: 'peauEcorce', desc: 'Peau d’écorce réduit les dégâts de 50 %. Prix : recharge 4 tours.' },
+    ],
+    [
+      { id: 'floraisonConcentree', name: 'Floraison concentrée', ability: 'bourgeon', desc: 'La floraison ne saute plus mais re-soigne la cible (2 soins de Régénération). Prix : plus de propagation.' },
+      { id: 'semis', name: 'Semis', ability: 'bourgeon', desc: 'La floraison saute sur 2 alliés adjacents. Prix : Régénération −20 %.' },
+    ],
+  ],
   chasseur: [
     [
       { id: 'rythmeEffrene', name: 'Rythme effréné', ability: 'assautSauvage', desc: 'Chaque changement de portée donne +2 Traque. Prix : deux attaques de suite à la même portée remettent la Traque à 0.' },

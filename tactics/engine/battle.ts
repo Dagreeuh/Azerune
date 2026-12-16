@@ -7,7 +7,7 @@ import { STATUS_INFO } from '../data/statuses';
 import { planIntent, runAI } from './ai';
 import { DIRS, areaCells, dist, eq, hasLos, idx, inBounds, isBlocked, opposite, reachable, unitAt } from './grid';
 import type {
-  AbilityDef, BattleEvent, BattleState, Difficulty, EncounterDef, HeroLoadout, MythicMods, Pos, PreviewEntry, ReactionDef, StatusId, Tier, Unit, Zone,
+  AbilityDef, BattleEvent, BattleState, Difficulty, EncounterDef, HeroLoadout, MythicMods, Pos, PreviewEntry, ReactionDef, Status, StatusId, Tier, Unit, Zone,
 } from './types';
 
 export const DIFFICULTY: Record<Difficulty, { name: string; enemy: number }> = {
@@ -17,7 +17,7 @@ export const DIFFICULTY: Record<Difficulty, { name: string; enemy: number }> = {
 
 const TIER_RANK: Record<Tier, number> = { R: 0, N: 1, L: 2 };
 /** Origine des dégâts « hors capacité » pour le compteur. */
-const KIND_CAUSE: Record<string, string> = { fire: 'feu', bleed: 'saignement', frost: 'grele', sanction: 'sanction', riposte: 'riposte' };
+const KIND_CAUSE: Record<string, string> = { fire: 'feu', bleed: 'saignement', frost: 'grele', sanction: 'sanction', riposte: 'riposte', thorns: 'ronces' };
 const INTERRUPTS = ['heurtInterruptif', 'coupSec', 'dissipation', 'cisaille'];
 /** Distance « en carré » (diagonales comprises), pour les auras des totems. */
 const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -25,6 +25,8 @@ const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.
 const ROLE_SLOT: Record<string, string> = { tank: 'guerrier', healer: 'pretre', melee: 'voleur', ranged: 'mage' };
 /** Attaques du Chasseur et leur portée (1 : corps à corps, 2 : distance) pour la Traque. */
 const HUNT_RANGE: Record<string, number> = { tirVise: 2, harpon: 2, taillade: 1, assautSauvage: 1 };
+/** Soins du Druide : jamais sur un compagnon ni un totem. */
+const DRUID_HEALS = ['bourgeon', 'seveVive', 'eclosion'];
 
 /** Place les héros du groupe sur les cases de départ de la rencontre (par classe, sinon par rôle). */
 export function heroPlacement(enc: EncounterDef, party: string[]): [string, Pos][] {
@@ -176,10 +178,13 @@ export class Battle {
     }
     if (id === 'chaineSoins' && t('vagueFocalisee')) return { ...d, cost: 4 };
     if (id === 'assautSauvage' && t('miseAMort')) return { ...d, cost: 4 };
+    if (id === 'ronces' && t('roncesEtouffantes')) return { ...d, cd: 4 };
+    if (id === 'eclosion' && t('eclosionFertile')) return { ...d, cost: 3 };
     return d;
   }
 
   reactionCd(u: Unit, r: ReactionDef): number | undefined {
+    if (r.id === 'peauEcorce' && this.tal(u, 'ecorceFer')) return 4;
     return r.id === 'dissipation' && this.tal(u, 'dissipationAffutee') ? 2 : r.cd;
   }
 
@@ -272,6 +277,7 @@ export class Battle {
         this.hit(this.unit(z.ownerId) ?? null, u, 0, { raw: z.value, noCrit: true, kind: 'frost' });
         if (u.state === 'alive') this.applyChill(this.unit(z.ownerId) ?? null, u);
       }
+      if (z.kind === 'ronces' && u.team === 'enemy' && u.state === 'alive') this.thorns(z, u);
     }
     if (u.team === 'hero') for (const z of this.zonesAt(u.pos, 'sanctuaire')) {
       const owner = this.unit(z.ownerId);
@@ -283,6 +289,13 @@ export class Battle {
     if (grace && u.state === 'alive') {
       this.removeStatus(u, 'grace');
       this.as('grace', () => this.heal(this.unit(grace.sourceId) ?? u, u, grace.value ?? 0));
+    }
+    const rg = this.status(u, 'regen');
+    if (rg && u.state === 'alive') {
+      const dr = this.unit(rg.sourceId) ?? u;
+      this.as('regeneration', () => this.heal(dr, u, this.regenTick(dr, u, rg)));
+      rg.turns--;
+      if (rg.turns <= 0) this.bloom(u, rg);
     }
     if (u.state !== 'alive' || this.s.outcome !== 'ongoing') return false;
 
@@ -321,7 +334,7 @@ export class Battle {
     if (u.state === 'alive' && u.resource?.kind === 'concentration' && still) this.gainResource(u, 1);
     u.aiState.blinked = 0;
     for (const st of [...u.statuses]) {
-      if (st.id === 'garde' || st.id === 'grace') continue;
+      if (st.id === 'garde' || st.id === 'grace' || st.id === 'regen') continue;
       st.turns--;
       if (st.turns <= 0) this.removeStatus(u, st.id);
     }
@@ -375,6 +388,10 @@ export class Battle {
     this.emit({ t: 'move', unitId: u.id, path });
     if (this.tal(u, 'ancrage') && u.resource?.cur) { this.gainResource(u, -2); this.label(u, 'Ancrage rompu'); }
     if (trap) this.springTrap(trap, u);
+    if (u.team === 'enemy' && u.state === 'alive') {
+      const z = this.s.zones.find(o => o.kind === 'ronces' && !o.cells.some(c => eq(c, path[0])) && path.slice(1).some(p => o.cells.some(c => eq(c, p))));
+      if (z) this.thorns(z, u);
+    }
     if (u.team === 'enemy' && u.state === 'alive') this.coverFire(u);
   }
 
@@ -443,7 +460,8 @@ export class Battle {
       case 'enemy': return s.units.filter(o => o.state === 'alive' && o.team !== u.team && inRange(o.pos) && (!['glissement', 'harpon'].includes(id) || freeAdj(o.pos))).map(o => o.pos);
       case 'ally': return s.units.filter(o => o.state === 'alive' && o.team === u.team && o.id !== u.id && inRange(o.pos) && (id !== 'bond' || freeAdj(o.pos))
         && (id === 'reflux' ? !!o.totem && o.ownerId === u.id : !o.totem)).map(o => o.pos);
-      case 'allyOrSelf': return s.units.filter(o => o.state === 'alive' && o.team === u.team && !(id === 'ordreGarde' && o.pet) && !o.totem && (o.id === u.id ? true : inRange(o.pos))).map(o => (o.id === u.id ? from : o.pos));
+      case 'allyOrSelf': return s.units.filter(o => o.state === 'alive' && o.team === u.team && !((id === 'ordreGarde' || DRUID_HEALS.includes(id)) && o.pet) && !o.totem
+        && (id !== 'eclosion' || this.has(o, 'regen')) && (o.id === u.id ? true : inRange(o.pos))).map(o => (o.id === u.id ? from : o.pos));
       case 'downedAlly': return s.units.filter(o => o.state === 'downed' && o.team === u.team && dist(from, o.pos) <= d.range).map(o => o.pos);
       case 'cell':
       case 'emptyCell': {
@@ -487,6 +505,7 @@ export class Battle {
     if (!u || !this.isHeroTurn()) return false;
     if (id === null) { u.armed = null; return true; }
     if (!u.reactions.includes(id) || this.has(u, 'gele')) return false;
+    if (id === 'renaissance' && u.aiState.renaissance) return false;
     const r = REACTIONS[id];
     if ((u.cooldowns[id] ?? 0) > 0) return false;
     const cost = this.reactionCost(u, r);
@@ -787,6 +806,18 @@ export class Battle {
         if (cur?.id !== t.id) this.addStatus(t, 'veille', 999, { sourceId: pet.id });
         else this.label(pet, 'Chasse !');
       } break;
+      // Druide
+      case 'bourgeon': if (t) this.applyRegen(u, t, this.tal(u, 'semis') ? 2 : 1); break;
+      case 'seveVive': if (t) this.heal(u, t, K.seveVive * P * (this.has(t, 'regen') ? K.seveViveRegen : 1)); break;
+      case 'ronces': this.addZone('ronces', cells, this.tal(u, 'roncesEtouffantes') ? 300 : 200, Math.round(K.ronces * P), u); break;
+      case 'eclosion': if (t) {
+        const rg = this.status(t, 'regen');
+        if (!rg) break;
+        this.removeStatus(t, 'regen');
+        this.heal(u, t, rg.turns * this.regenTick(u, t, rg) * K.eclosion);
+        if (this.tal(u, 'eclosionFertile')) this.bloom(t, rg);
+      } break;
+      case 'bosquet': for (const a of this.heroes()) if (cells.some(c => eq(c, a.pos))) this.applyRegen(u, a, 0); break;
       case 'relever': {
         const dn = this.s.units.find(o => o.state === 'downed' && eq(o.pos, target));
         if (dn) {
@@ -854,6 +885,43 @@ export class Battle {
       }
     });
     this.gainResource(owner, 1);
+  }
+
+  /** Régénération du Druide (`seed` : nombre d'alliés sur lesquels elle sautera à la floraison). */
+  applyRegen(dr: Unit, t: Unit, seed: number) {
+    const turns = this.tal(dr, 'croissanceRapide') ? 2 : K.regenTours;
+    this.addStatus(t, 'regen', turns, { sourceId: dr.id, value: Math.round(K.regen * dr.power * (this.tal(dr, 'semis') ? 0.8 : 1)) });
+    const st = this.status(t, 'regen');
+    if (st) { st.turns = turns; st.seed = Math.max(st.seed ?? 0, seed); }
+  }
+
+  /** Soin d'un tour de Régénération (Maîtrise : plus fort sous 50 % de PV). */
+  regenTick(dr: Unit, t: Unit, st: Status): number {
+    return (st.value ?? 0) * (t.hp < t.maxHp * 0.5 ? 1 + dr.mastery / 100 : 1);
+  }
+
+  /** Floraison : +1 Sève ; la Régénération du Bourgeon saute (ou re-soigne, avec Floraison concentrée). */
+  bloom(t: Unit, st: Status) {
+    this.removeStatus(t, 'regen');
+    const dr = this.unit(st.sourceId);
+    if (!dr) return;
+    this.label(t, 'Floraison');
+    this.gainResource(dr, 1);
+    if (!st.seed) return;
+    if (this.tal(dr, 'floraisonConcentree')) {
+      if (t.state === 'alive') this.as('floraison', () => this.heal(dr, t, 2 * this.regenTick(dr, t, st)));
+      return;
+    }
+    const next = this.heroes().filter(o => o.id !== t.id && !this.has(o, 'regen') && cheb(o.pos, t.pos) <= 1)
+      .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, st.seed);
+    for (const o of next) this.applyRegen(dr, o, 0);
+  }
+
+  /** Ronces : petits dégâts et Ralenti à l'ennemi qui y entre ou y commence son tour. */
+  thorns(z: Zone, e: Unit) {
+    const owner = this.unit(z.ownerId) ?? null;
+    this.hit(owner, e, 0, { raw: z.value, noCrit: true, kind: 'thorns' });
+    if (e.state === 'alive') this.applyChill(owner, e);
   }
 
   /** Attaque du Chasseur : Traque sur changement de portée, bonus de Maîtrise. Renvoie le multiplicateur de dégâts. */
@@ -1033,6 +1101,14 @@ export class Battle {
   }
 
   private defensiveReactions(target: Unit, d: AbilityDef) {
+    const r = REACTIONS.peauEcorce;
+    const dr = target.pet ? undefined : this.alive('hero').find(h => h.armed === r.id && !this.has(h, 'gele') && dist(h.pos, target.pos) <= r.range);
+    if (dr) {
+      dr.armed = null;
+      dr.cooldowns[r.id] = this.reactionCd(dr, r)!;
+      this.emit({ t: 'reaction', unitId: dr.id, reactionId: r.id, targetId: target.id });
+      this.addStatus(target, 'ecorce', 1, { sourceId: dr.id, value: this.tal(dr, 'ecorceFer') ? 0.5 : K.ecorce });
+    }
     const mage = target.armed === 'carapace' ? target
       : this.alive('hero').find(h => h.armed === 'carapace' && this.tal(h, 'carapacePartagee') && dist(h.pos, target.pos) <= 3);
     if (mage) {
@@ -1053,6 +1129,8 @@ export class Battle {
   }
 
   private onCastStart(caster: Unit) {
+    const choke = this.zonesAt(caster.pos, 'ronces').map(z => this.unit(z.ownerId)).find(o => this.tal(o, 'roncesEtouffantes'));
+    if (choke) { this.label(caster, 'Étouffé'); this.interrupt(choke, caster); return; }
     for (const h of this.alive('hero')) {
       if (!h.armed || !INTERRUPTS.includes(h.armed) || this.has(h, 'gele')) continue;
       const r = REACTIONS[h.armed];
@@ -1117,6 +1195,8 @@ export class Battle {
       if (crit) d *= 1.5 + src.crit / 100;
     }
     if (this.has(tgt, 'vulnerable')) d *= 1.5;
+    const ec = this.status(tgt, 'ecorce');
+    if (ec) d *= 1 - (ec.value ?? K.ecorce);
     if (this.has(tgt, 'rempart')) d *= this.tal(tgt, 'rempartVengeur') ? 0.7 : 0.5;
     if (tgt.team === 'hero') {
       const sanct = Math.max(0, ...this.zonesAt(tgt.pos, 'sanctuaire').map(z => z.value));
@@ -1176,6 +1256,7 @@ export class Battle {
         if (gain) this.gainResource(owner, gain);
       }
     }
+    if (src && src.team !== tgt.team) this.removeStatus(tgt, 'ecorce');
     tgt.hp = Math.max(0, tgt.hp - amount);
     const ab = o.kind ? KIND_CAUSE[o.kind] ?? o.kind : this.cause ?? undefined;
     this.emit({ t: 'damage', sourceId: src?.id ?? null, targetId: tgt.id, amount, absorbed, crit, hp: tgt.hp, kind: o.kind, ab, absorbedBy: absorbed ? sh?.sourceId : undefined });
@@ -1243,6 +1324,7 @@ export class Battle {
       this.s.downs++;
       for (const st of [...u.statuses]) this.removeStatus(u, st.id);
       this.emit({ t: 'downed', unitId: u.id });
+      this.rebirth(u);
     } else {
       u.state = 'dead';
       u.statuses = [];
@@ -1251,6 +1333,19 @@ export class Battle {
     }
     for (const e of this.alive('enemy')) if (e.intent?.targetId === u.id && !e.cast) planIntent(this, e);
     this.checkOutcome();
+  }
+
+  /** Renaissance du Druide : relève aussitôt un allié qui tombe (une fois par combat). */
+  private rebirth(u: Unit) {
+    const r = REACTIONS.renaissance;
+    const dr = this.heroes().find(h => h.armed === r.id && h.id !== u.id && !h.aiState.renaissance && !this.has(h, 'gele') && dist(h.pos, u.pos) <= r.range);
+    if (!dr) return;
+    dr.armed = null;
+    dr.aiState.renaissance = 1;
+    this.emit({ t: 'reaction', unitId: dr.id, reactionId: r.id, targetId: u.id });
+    u.state = 'alive'; u.downedTurns = 0; u.hp = Math.round(u.maxHp * K.reviveHp);
+    this.s.downs--;
+    this.emit({ t: 'revive', unitId: u.id, hp: u.hp });
   }
 
   /** Affixes déclenchés par la mort d'un ennemi. */

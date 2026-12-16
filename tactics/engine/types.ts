@@ -4,12 +4,12 @@ export interface Pos { x: number; y: number }
 export type Team = 'hero' | 'enemy';
 export type Difficulty = 'normal' | 'heroique';
 export type Tier = 'R' | 'N' | 'L';
-export type ResourceKind = 'rage' | 'mana' | 'combo' | 'concentration' | 'traque' | 'flux';
+export type ResourceKind = 'rage' | 'mana' | 'combo' | 'concentration' | 'traque' | 'flux' | 'seve';
 export type UnitState = 'alive' | 'downed' | 'dead';
 
 export type StatusId =
   | 'expose' | 'ralenti' | 'gele' | 'saignement' | 'provoque' | 'affaibli'
-  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive' | 'exalte' | 'veille';
+  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive' | 'exalte' | 'veille' | 'regen' | 'ecorce';
 
 export interface Status {
   id: StatusId;
@@ -17,10 +17,11 @@ export interface Status {
   stacks?: number;
   value?: number;     // bouclier restant, soin différé, dégâts par cumul…
   sourceId?: string;
+  seed?: number;      // Régénération du Bourgeon : nombre d'alliés sur lesquels elle saute à la floraison
 }
 
 export type TargetKind = 'enemy' | 'ally' | 'allyOrSelf' | 'self' | 'cell' | 'emptyCell' | 'downedAlly';
-export type AreaKind = 'single' | 'square3' | 'cross' | 'adjacentSelf' | 'cone' | 'room' | 'cells';
+export type AreaKind = 'single' | 'square3' | 'cross' | 'adjacentSelf' | 'cone' | 'room' | 'cells' | 'diamond2';
 
 export interface AbilityDef {
   id: string;
@@ -41,7 +42,7 @@ export interface AbilityDef {
   icon: string;
 }
 
-export type ReactionTrigger = 'castStart' | 'allyAttacked' | 'selfAttacked' | 'allyLow' | 'enemyApproach';
+export type ReactionTrigger = 'castStart' | 'allyAttacked' | 'selfAttacked' | 'allyLow' | 'enemyApproach' | 'allyDowned';
 
 export interface ReactionDef {
   id: string;
@@ -143,7 +144,7 @@ export interface HeroLoadout {
 
 export interface Zone {
   id: string;
-  kind: 'fire' | 'sanctuaire' | 'grele' | 'piege';
+  kind: 'fire' | 'sanctuaire' | 'grele' | 'piege' | 'ronces';
   cells: Pos[];
   expiresAt: number;
   value: number;

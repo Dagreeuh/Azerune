@@ -1,4 +1,4 @@
-import { ABILITIES } from '../data/abilities';
+import { ABILITIES, K } from '../data/abilities';
 import type { Battle } from '../engine/battle';
 import { dist, eq, pathDistances, idx } from '../engine/grid';
 import type { BattleEvent, Pos, PreviewEntry, Unit } from '../engine/types';
@@ -39,6 +39,12 @@ function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): 
     if (tu) sc += tu.hp < tu.maxHp * 0.6 ? 120 : 5;
   }
   if (abilityId === 'sanctuaire') sc += 20 * b.alive('hero').filter(h => entries.some(() => true) && h.hp < h.maxHp * 0.7).length;
+  // Druide : l'Éclosion sert aux urgences, sinon elle gâche une floraison
+  if (abilityId === 'eclosion') {
+    const h = entries.find(e => e.kind === 'heal');
+    const t = h && b.unit(h.unitId);
+    sc += t && t.hp < t.maxHp * 0.4 ? 40 : -30;
+  }
   if (abilityId === 'execution') sc -= ((u.resource?.max ?? 5) - (u.resource?.cur ?? 0)) * 18;
   // Chasseur : alterner les portées pour la Traque
   const range = HUNT_RANGE[abilityId];
@@ -61,6 +67,42 @@ function totemScore(b: Battle, u: Unit, id: string, p: Pos): number {
   } else {
     const r = b.tal(u, 'entraveProfonde') ? 2 : 1;
     for (const e of b.alive('enemy')) if (cheb(e.pos, p) <= r + 1) sc += e.boss ? 45 : 25;
+  }
+  return sc;
+}
+
+/** Valeur d'une Régénération (Bourgeon, Bosquet) : soin attendu sur la durée, floraison comprise. */
+function regenScore(b: Battle, u: Unit, id: string, p: Pos): number {
+  const tick = K.regen * u.power * (b.tal(u, 'semis') ? 0.8 : 1);
+  const total = tick * (b.tal(u, 'croissanceRapide') ? 2 : K.regenTours);
+  const one = (t: Unit) => {
+    const cur = b.status(t, 'regen');
+    if (cur && cur.turns > 1) return -15;
+    const threat = b.alive('enemy').some(e => e.intent?.targetId === t.id) || t.role === 'tank' ? 40 : 0;
+    return Math.min(t.maxHp - t.hp + threat, total) + 10;
+  };
+  if (id === 'bourgeon') {
+    const t = b.heroes().find(h => eq(h.pos, p));
+    if (!t) return 0;
+    const jump = b.heroes().some(h => h.id !== t.id && cheb(h.pos, t.pos) <= 1) ? 15 : 0;
+    return one(t) + jump;
+  }
+  const cells = b.affectedCells(u, id, p);
+  const hit = b.heroes().filter(h => cells.some(c => eq(c, h.pos)));
+  return hit.length < 2 ? 0 : hit.reduce((s, h) => s + one(h) * 0.9, 0);
+}
+
+/** Valeur des Ronces : ennemis dans la zone ou qui s'en approchent. */
+function roncesScore(b: Battle, u: Unit, p: Pos): number {
+  const cells = b.affectedCells(u, 'ronces', p);
+  let sc = 0;
+  for (const e of b.alive('enemy')) {
+    const inside = cells.some(c => eq(c, e.pos));
+    const near = cells.some(c => dist(c, e.pos) <= 2);
+    // sur le boss : +20 de Rupture à chaque début de tour dans les Ronces (vital contre l'Éruption)
+    const erupt = e.cast?.abilityId === 'eruption' || e.intent?.abilityId === 'eruption';
+    if (inside) sc += e.boss ? (erupt ? 140 : 45) : 30;
+    else if (near && e.intent && ABILITIES[e.intent.abilityId].melee) sc += 15;
   }
   return sc;
 }
@@ -94,6 +136,7 @@ function chooseReaction(b: Battle, u: Unit): string | null {
     case 'mage': return !u.cooldowns.dissipation && castSoon(6) ? 'dissipation' : 'carapace';
     case 'pretre': return enemies.some(e => e.intent?.heavy) ? 'egideReflexe' : 'soinUrgence';
     case 'chaman': return !u.cooldowns.cisaille && castSoon(3) ? 'cisaille' : !u.cooldowns.totemSalvateur ? 'totemSalvateur' : 'cisaille';
+    case 'druide': return !u.aiState.renaissance && b.heroes().some(h => h.id !== u.id && h.hp < h.maxHp * 0.6) ? 'renaissance' : !u.cooldowns.peauEcorce ? 'peauEcorce' : 'renaissance';
     case 'chasseur': return enemies.some(e => e.intent?.targetId === u.id && ABILITIES[e.intent.abilityId].melee) ? 'bondArriere' : 'tirCouverture';
   }
   return u.reactions[0] ?? null;
@@ -117,6 +160,8 @@ export function playHeroTurn(b: Battle): BattleEvent[] {
         for (const target of b.validTargets(u, id, from)) {
           const base = id === 'relever' ? 400 : id === 'piegeGlace' ? trapScore(b, target)
             : id === 'totemSoin' || id === 'totemEntrave' ? totemScore(b, u, id, target)
+            : id === 'bourgeon' || id === 'bosquet' ? regenScore(b, u, id, target)
+            : id === 'ronces' ? roncesScore(b, u, target)
             : score(b, u, b.preview(u, id, target, from), id) - (id === 'reflux' ? 25 * (b.unit(b.s.units.find(o => o.totem && o.pos.x === target.x && o.pos.y === target.y)?.id)?.aiState.life ?? 0) : 0);
           const sc = base - posPenalty;
           if (!best || sc > best.sc) best = { from, id, target, sc };

@@ -11,6 +11,7 @@ export const K = {
   tirVise: 0.85, taillade: 0.55, harpon: 0.35, assaut: 1.5, assautSaignement: 1.5, morsure: 0.8, couverture: 0.5,
   fauveHp: 0.4, fauvePower: 0.6, fauveRetour: 3,
   vague: 1.3, chaine: 1.1, chaineRebond: 0.85, horion: 0.7, pulseSoin: 0.35, totemHp: 0.4, totemVie: 3, pierre: 0.15,
+  regen: 0.4, regenTours: 3, seveVive: 1.1, seveViveRegen: 1.5, ronces: 0.25, eclosion: 1.2, ecorce: 0.3,
   // talents
   sanctuaireSoin: 0.35, sanctuaireReducApaisant: 0.2, bondBouclier: 0.8, riposte: 0.35,
   // ennemis
@@ -58,6 +59,12 @@ export const ABILITIES: Record<string, AbilityDef> = {
   horion: { id: 'horion', name: 'Horion', desc: 'Dégâts ; vos totems à 2 cases ou moins de la cible pulsent tout de suite.', tier: 'N', range: 4, target: 'enemy', icon: 'bolt' },
   chaineSoins: { id: 'chaineSoins', name: 'Chaîne de soins', desc: 'Soin qui rebondit sur jusqu’à 3 autres alliés à 2 cases ou moins du précédent (−15 % par rebond).', tier: 'L', cost: 3, range: 4, target: 'allyOrSelf', icon: 'heal' },
   reflux: { id: 'reflux', name: 'Reflux', desc: 'Fait éclater un de vos totems : 2 pulsations immédiates, puis il disparaît.', tier: 'R', cd: 3, range: 8, target: 'ally', los: false, icon: 'totem' },
+  // — Druide du Renouveau —
+  bourgeon: { id: 'bourgeon', name: 'Bourgeon', desc: 'Régénération (3 tours). À la floraison, elle saute une fois sur l’allié adjacent le plus blessé.', tier: 'N', range: 4, target: 'allyOrSelf', icon: 'leaf' },
+  seveVive: { id: 'seveVive', name: 'Sève vive', desc: 'Soin direct, ×1,5 si la cible a une Régénération.', tier: 'N', range: 4, target: 'allyOrSelf', icon: 'heal' },
+  ronces: { id: 'ronces', name: 'Ronces', desc: 'Zone 3×3 (2 tours) : un ennemi qui y entre ou y commence son tour subit de petits dégâts et est Ralenti (Gelé s’il l’était déjà).', tier: 'N', cd: 3, range: 4, target: 'cell', area: 'square3', icon: 'thorns' },
+  eclosion: { id: 'eclosion', name: 'Éclosion', desc: 'Consomme la Régénération d’un allié : soin immédiat de ce qu’il lui restait, +20 %.', tier: 'R', cost: 2, range: 4, target: 'allyOrSelf', icon: 'leaf' },
+  bosquet: { id: 'bosquet', name: 'Bosquet', desc: 'Régénération sur tous les alliés à 2 cases ou moins de la case choisie.', tier: 'L', cost: 4, cd: 5, range: 4, target: 'cell', area: 'diamond2', icon: 'leaf' },
   // — Commun —
   relever: { id: 'relever', name: 'Relever', desc: 'Relève un allié à terre adjacent (30 % PV).', tier: 'N', range: 1, target: 'downedAlly', icon: 'hand' },
 
@@ -87,6 +94,8 @@ export const REACTIONS: Record<string, ReactionDef> = {
   tirCouverture: { id: 'tirCouverture', name: 'Tir de couverture', desc: 'Quand un ennemi arrive au contact d’un allié (5 cases) : Tir visé gratuit à −50 %.', trigger: 'enemyApproach', range: 5, icon: 'bow' },
   totemSalvateur: { id: 'totemSalvateur', name: 'Totem salvateur', desc: 'Un allié (4 cases) passe sous 30 % de PV : un Totem guérisseur apparaît à côté de lui. Recharge 5 tours.', trigger: 'allyLow', range: 4, cd: 5, icon: 'heal' },
   cisaille: { id: 'cisaille', name: 'Cisaille', desc: 'Interrompt à distance (3 cases). Recharge 3 tours.', trigger: 'castStart', range: 3, cd: 3, icon: 'interrupt' },
+  peauEcorce: { id: 'peauEcorce', name: 'Peau d’écorce', desc: 'Un allié (4 cases, vous compris) est attaqué : −30 % de dégâts sur ce coup. Recharge 3 tours.', trigger: 'allyAttacked', range: 4, cd: 3, icon: 'aegis' },
+  renaissance: { id: 'renaissance', name: 'Renaissance', desc: 'Un allié (4 cases) tombe à terre : il se relève aussitôt (30 % PV). Une fois par combat.', trigger: 'allyDowned', range: 4, icon: 'heal' },
   carapace: { id: 'carapace', name: 'Carapace de glace', desc: 'Bouclier de glace si vous êtes attaqué.', trigger: 'selfAttacked', range: 0, icon: 'ice' },
 };
 

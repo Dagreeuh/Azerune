@@ -114,6 +114,25 @@ export const ART: Record<string, Art> = {
     ],
     pal: { b: '#2f6f73', B: '#9be7e0', f: '#c99a74', e: '#2b2340', o: '#e3b546', t: '#3d7f8a', T: '#e3b546', c: '#6b4f35', k: '#2a1f18', s: '#8a6240' },
   },
+  druide: {
+    rows: [
+      '..a........a....',
+      '..aa......aa..l.',
+      '...ahhhhhha..lLl',
+      '....hhhhhh....w.',
+      '....hffffh....w.',
+      '....hfefef....w.',
+      '....hffffh....w.',
+      '...gggggggg...w.',
+      '..ggGggggGgg..w.',
+      '..fg.gGGGg.gf.w.',
+      '..f..gggggg...w.',
+      '.....bbbbbb...w.',
+      '.....gg..gg.....',
+      '....kkk..kkk....',
+    ],
+    pal: { a: '#c8b48a', h: '#4d6b24', f: SKIN, e: '#2b2340', g: '#6b7f2a', G: '#f59e0b', b: '#5b4632', k: '#2a1f18', w: '#7a5a3a', l: '#65a30d', L: '#bef264' },
+  },
   totemSoin: {
     rows: [
       '...gggg...',
