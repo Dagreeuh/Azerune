@@ -102,6 +102,16 @@
   - Réactions : Totem salvateur (allié < 30 % → totem guérisseur à côté, CD long) · Cisaille (interruption portée 3, CD 3).
   - Maîtrise : puissance des pulsations.
 
+  **Chasseur de Survie** (DPS hybride distance/mêlée, armure de **mailles**, nouveau type entre cuir et plaque) — *Traque (max 5) : +1 chaque fois que son attaque change de portée (tir ↔ mêlée).*
+  - Compagnon **Fauve** : pion à part (≈ 40 % des PV du Chasseur), agit juste après lui sur la dernière cible frappée ; ordre « Garder » un allié ; tombé, il revient après 3 tours ; son attaque compte pour le changement de portée.
+  - Tir visé (N) : dégâts à distance, portée 5.
+  - Taillade (N) : mêlée, dégâts + Saignement.
+  - Harpon (R, CD 3) : petits dégâts à distance et se projette au contact (portée 4).
+  - Piège de glace (N, CD 3) : posé à 4 cases ou moins, invisible ; le premier ennemi dessus est Gelé (Rupture sur le boss) ; 2 pièges au maximum, 4 tours.
+  - Assaut sauvage (L, 3 Traque) : gros coup en mêlée, ×1,5 si la cible saigne.
+  - Réactions : Bond arrière (frappé en mêlée → recule de 2 cases, l'attaquant est Ralenti) · Tir de couverture (ennemi arrivant au contact d'un allié → Tir visé gratuit −50 %).
+  - Maîtrise : dégâts de la première attaque après un changement de portée.
+
 - ✅ Personnalisation : **talents qui modifient les capacités** (barre de capacités fixe par spé).
 - ✅ Structure : **3 rangs de 2 choix** par spé ; modifiables hors combat ; tous ouverts dans le prototype (déblocage par niveau plus tard).
 - ✅ Principe des choix (approche C) : **chaque talent a un gain et un prix**, et chaque rang oppose deux situations, pour que le bon choix dépende du combat :
