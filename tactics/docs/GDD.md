@@ -153,7 +153,7 @@
 3. ✅ Stats et équipement minimum pour le prototype
 4. ✅ Ennemis du prototype (3-4 types + 1 mini-boss)
 5. ✅ Choix technique
-6. 🟡 Prototype : jouable (dossier `tactics/`), en cours de retours
+6. ✅ Prototype : jouable (dossier `tactics/`), retours intégrés
 
 ### Périmètre du prototype ✅
 
@@ -164,7 +164,7 @@
 
 - Jouable : les deux combats, les 4 spés, tous les systèmes validés.
 - Équilibrage **préliminaire** réglé au simulateur (le pilote automatique gagne l'Avant-poste en perdant parfois un héros ; la Gardienne est plus exigeante). Chiffres dans `tactics/data/`.
-- Ajout de règle pendant le prototypage, **à valider** 🟡 : la Boule de feu du Pyromancien **suit sa cible** (sinon on l'esquivait toujours gratuitement) ; on la contre en l'interrompant, en protégeant ou en s'écartant de ses alliés.
+- ✅ Règle ajoutée pendant le prototypage : la Boule de feu du Pyromancien **suit sa cible** (sinon on l'esquivait toujours gratuitement) ; on la contre en l'interrompant, en protégeant ou en s'écartant de ses alliés.
 
 ## 10. Technique
 
