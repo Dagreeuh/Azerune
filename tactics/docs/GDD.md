@@ -192,6 +192,9 @@
 ## 7. Contenu
 
 - ✅ Fin de jeu : **raids** et **donjons Mythique+** (difficulté croissante, affixes).
+- ✅ Raid : **3 boss à la suite** sans ennemis entre eux ; on repart en pleine forme avant chaque boss ; un échec fait recommencer le boss en cours, sans limite de tours.
+- ✅ Groupe de raid : 6 héros ; tant qu'on n'a pas 5 bots, les places manquantes sont tenues par des **renforts temporaires à −20 %**.
+- ✅ Mécaniques de groupe retenues : **placement** (marques à partager ou à isoler), **groupe scindé** (add à tuer de l'autre côté de l'arène), **pression de soin** (dégâts de groupe). Pas de relais de tanks (un seul tank pour l'instant).
 - ✅ **Difficulté au choix** : Normal / Héroïque.
 - 🟡 Calibrage actuel (avec talents et équipement) : ennemis à **90 %** en Normal, **114 %** en Héroïque.
 - ✅ Mythique+ : le chrono devient une **limite de tours** sur tout le donjon ; une mort coûte des tours.
