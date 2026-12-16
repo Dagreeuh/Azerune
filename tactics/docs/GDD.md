@@ -33,7 +33,7 @@
 - ✅ Nouveau joueur : **3 bots offerts** au choix (groupe complet dès le départ).
 - ✅ L'entretien est retiré des gains à la fin de la sortie (victoire ou défaite) ; l'Or ne descend jamais sous 0.
 - ✅ « −10 % » : un bot a 90 % des PV, de la Puissance et des statistiques secondaires d'un équipement standard au niveau du champion.
-- 🟡 Précisé au prototypage : en changeant de champion, les objets de l'ancienne et de la nouvelle classe sont perdus ; si la nouvelle classe était un bot, l'ancien champion prend sa place parmi les bots ; pas de changement pendant une clé.
+- ✅ Précisé au prototypage : en changeant de champion, les objets de l'ancienne et de la nouvelle classe sont perdus ; si la nouvelle classe était un bot, l'ancien champion prend sa place parmi les bots ; pas de changement pendant une clé.
 
 ## 3. Combat
 
@@ -251,8 +251,8 @@
 7. ✅ Talents et équipement : jouables dans le prototype (écran Champions, butin)
 8. 🟡 Mythique+ : Bastion des Cendres jouable (clé, affixes, limite de tours), en attente de retours
 9. ✅ Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; **Druide du Renouveau** jouable (Régénération, floraison, Sève, Ronces, talents)
-10. 🟡 Champion principal et bots : jouable (choix du champion, 3 bots offerts, recrutement, Or, entretien, revente, butin réservé au champion), en attente de retours
-11. Raid à 6
+10. ✅ Champion principal et bots : jouable (choix du champion, 3 bots offerts, recrutement, Or, entretien, revente, butin réservé au champion)
+11. 🟡 Raid à 6 (en conception)
 12. Multijoueur asynchrone (champions d'amis recrutés en copie figée)
 
 ### Périmètre du prototype ✅
