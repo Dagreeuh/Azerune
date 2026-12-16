@@ -169,6 +169,10 @@
 - ✅ Sprites **générés par Claude** pour le prototype (16 px affichés ×3 ; 24 px pour le boss, palette restreinte libre de droits) ; sprites remplaçables sans toucher au code (pack d'un artiste envisageable plus tard).
 - ✅ Rendu porté par : **animation procédurale** (respiration, élan, recul, écrasement/étirement, flash d'impact), **effets de sorts codés** (particules, lueurs, signature visuelle par état, effet amplifié sur les combos, arrêt sur image et secousse), **éclairage dynamique et ambiance**, **lisibilité** (contours par camp, cases télégraphiées pulsantes, grandes icônes d'état).
 
+### Interface de combat
+
+- ✅ **Compteur de dégâts** sur le côté (à la manière des compteurs de MMO, style propre au jeu) : modes Dégâts / Soins (absorptions comprises) / Subis, total, moyenne par tour, part du groupe ; clic sur un héros = détail par capacité (utilisations, moyenne, max, critiques). Récapitulatif sur l'écran de fin.
+
 ## 9. Feuille de route
 
 1. ✅ Vocabulaire des états communs

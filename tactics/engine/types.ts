@@ -181,9 +181,10 @@ export type BattleEvent =
   | { t: 'move'; unitId: string; path: Pos[] }
   | { t: 'teleport'; unitId: string; from: Pos; to: Pos }
   | { t: 'ability'; unitId: string; abilityId: string; target: Pos; targetId?: string }
-  | { t: 'damage'; sourceId: string | null; targetId: string; amount: number; absorbed: number; crit: boolean; hp: number; kind?: string }
-  | { t: 'heal'; sourceId: string; targetId: string; amount: number; hp: number }
-  | { t: 'shield'; sourceId: string; targetId: string; amount: number }
+  // ab : capacité ou effet à l'origine (compteur de dégâts) ; absorbedBy : lanceur du bouclier qui a absorbé
+  | { t: 'damage'; sourceId: string | null; targetId: string; amount: number; absorbed: number; crit: boolean; hp: number; kind?: string; ab?: string; absorbedBy?: string }
+  | { t: 'heal'; sourceId: string; targetId: string; amount: number; hp: number; ab?: string }
+  | { t: 'shield'; sourceId: string; targetId: string; amount: number; ab?: string }
   | { t: 'dodge'; unitId: string }
   | { t: 'statusAdd'; unitId: string; status: StatusId; stacks?: number }
   | { t: 'statusRemove'; unitId: string; status: StatusId }

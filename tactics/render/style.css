@@ -214,3 +214,27 @@ button { font-family: inherit; font-variant-ligatures: none; color: inherit; cur
 .loot-title { margin-top: 4px; }
 .loot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
 .tal small.tal-price { color: #fca5a5; }
+
+/* ───────── compteur de dégâts ───────── */
+#meter { flex: 0 1 auto; max-height: 42%; min-height: 0; display: flex; flex-direction: column; padding: 5px; font-size: 12px; }
+.m-head { display: flex; gap: 3px; margin-bottom: 4px; }
+.m-tab { flex: 1; padding: 3px 0; font-size: 11px; border: 1px solid var(--edge-hi); background: #1a1222; color: var(--muted); }
+.m-tab.on { border-color: var(--gold); color: #ffe0b0; background: #3a2a14; }
+.m-body { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
+.m-row { position: relative; height: 20px; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 5px; background: #0f0a15; overflow: hidden; }
+.m-row.click { cursor: pointer; }
+.m-row.click:hover { outline: 1px solid var(--gold); }
+.m-bar { position: absolute; left: 0; top: 0; bottom: 0; opacity: 0.45; transition: width 0.25s; }
+.m-name, .m-val { position: relative; white-space: nowrap; text-shadow: 1px 1px 0 #000; }
+.m-name { display: flex; align-items: center; gap: 3px; overflow: hidden; text-overflow: ellipsis; }
+.m-name img { width: 16px; height: 16px; image-rendering: pixelated; }
+.m-val small { color: #d8cde6; font-size: 10px; }
+.m-back { text-align: left; padding: 2px 4px; margin-bottom: 2px; font-size: 11px; border: 1px solid var(--edge-hi); background: #2a1d36; color: #ffe0b0; }
+.m-empty { color: var(--muted); padding: 6px; }
+.m-sum { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 13px; }
+.m-sum th { color: var(--gold); font-weight: 400; text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--edge-hi); }
+.m-sum td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--edge); }
+.m-sum td small { color: var(--muted); font-size: 10px; }
+.m-sum td.best { color: #ffe45c; }
+.m-sum td.m-hero { text-align: left; display: flex; align-items: center; gap: 4px; }
+.m-sum td.m-hero img { width: 18px; height: 18px; image-rendering: pixelated; }

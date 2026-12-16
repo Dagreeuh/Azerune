@@ -8,6 +8,7 @@ import type { Battle } from '../../engine/battle';
 import { DIFFICULTY } from '../../engine/battle';
 import type { BattleEvent, Difficulty, Item, SecStat, Unit } from '../../engine/types';
 import { HERO_KINDS, type Profile, chooseTalent, discard, equip, equippedItems, isEquipped, resetProfile } from '../profile';
+import { MODE_NAME, Meter, type MeterMode, sourceName } from '../meter';
 import { PORTRAITS } from '../sprites';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -22,6 +23,9 @@ const RES: Record<string, { name: string; color: string; pips: boolean }> = {
 const TIER: Record<string, string> = { R: `Rapide (${TIME_COST.R})`, N: `Normal (${TIME_COST.N})`, L: `Lourd (${TIME_COST.L})` };
 const SPEC: Record<string, string> = { guerrier: 'Protection', pretre: 'Prévention', voleur: 'Assassin', mage: 'Givre' };
 const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b08a2e', voleur: '#4b2a63', mage: '#2a4790' };
+/** Couleur de classe des barres du compteur. */
+const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8' };
+const fmt = (n: number) => n.toLocaleString('fr-FR');
 
 export interface HudActions {
   selectAbility(id: string): void;
@@ -44,6 +48,9 @@ export class Hud {
   speed = 1;
   difficulty: Difficulty = 'normal';
   profile!: Profile;
+  meter = new Meter();
+  private meterMode: MeterMode = 'degats';
+  private meterDetail: string | null = null;
   private champKind = 'guerrier';
   private logLines: string[] = [];
 
@@ -70,6 +77,8 @@ export class Hud {
     this.logLines = [];
     this.inspected = null;
     this.selected = null;
+    this.meter = new Meter();
+    this.meterDetail = null;
     $('log').innerHTML = '';
     this.refresh();
   }
@@ -82,6 +91,56 @@ export class Hud {
     this.renderParty();
     this.renderInspect();
     this.renderActions();
+    this.renderMeter();
+  }
+
+  // ───────────────────────── compteur de dégâts ─────────────────────────
+  renderMeter() {
+    const el = $('meter');
+    const mode = this.meterMode;
+    const tabs = (Object.keys(MODE_NAME) as MeterMode[]).map(m => `<button class="m-tab ${m === mode ? 'on' : ''}" data-mmode="${m}">${MODE_NAME[m]}</button>`).join('');
+    const unit = (id: string) => this.b.unit(id);
+    let body = '';
+    const detail = this.meterDetail ? this.meter.data[mode][this.meterDetail] : undefined;
+    if (detail) {
+      const u = unit(detail.id);
+      const lines = Object.entries(detail.by).sort((a, b) => b[1].total - a[1].total);
+      const top = lines[0]?.[1].total ?? 1;
+      const col = CLASS_COLOR[u?.kind ?? ''] ?? '#888';
+      body = `<button class="m-back" data-mback="1">‹ ${esc(u?.name ?? detail.id)} — ${MODE_NAME[mode]} : ${fmt(detail.total)}</button>` + lines.map(([ab, l]) => {
+        const tip = `<b>${esc(sourceName(ab))}</b><br>Total ${fmt(l.total)} (${Math.round((100 * l.total) / detail.total)} %)<br>${l.hits} fois · moyenne ${fmt(Math.round(l.total / l.hits))} · max ${fmt(l.max)}${mode !== 'soins' ? `<br>Critiques : ${l.crits} (${Math.round((100 * l.crits) / l.hits)} %)` : ''}`;
+        return `<div class="m-row" data-tip="${esc(tip)}"><div class="m-bar" style="width:${(100 * l.total) / top}%;background:${col}"></div>
+          <span class="m-name">${esc(sourceName(ab))}</span><span class="m-val">${fmt(l.total)} <small>${Math.round((100 * l.total) / detail.total)} %</small></span></div>`;
+      }).join('');
+    } else {
+      const rows = this.meter.rows(mode);
+      const sum = rows.reduce((a, r) => a + r.total, 0) || 1;
+      const top = rows[0]?.total ?? 1;
+      body = rows.length ? rows.map(r => {
+        const u = unit(r.id);
+        const pt = this.meter.perTurn(r.id, r.total);
+        return `<div class="m-row click" data-mid="${r.id}" data-tip="${esc(`<b>${u?.name ?? r.id}</b> — ${MODE_NAME[mode]}<br>${fmt(r.total)} au total · ${fmt(pt)} par tour · ${Math.round((100 * r.total) / sum)} % du groupe<br><small>Clic : détail par capacité</small>`)}">
+          <div class="m-bar" style="width:${(100 * r.total) / top}%;background:${CLASS_COLOR[u?.kind ?? ''] ?? '#888'}"></div>
+          <span class="m-name">${u ? `<img src="${PORTRAITS[u.kind]}" alt="">` : ''}${esc(u?.name ?? r.id)}</span>
+          <span class="m-val">${fmt(r.total)} <small>(${fmt(pt)}/t · ${Math.round((100 * r.total) / sum)} %)</small></span></div>`;
+      }).join('') : '<div class="m-empty">Aucune donnée pour l’instant.</div>';
+    }
+    el.innerHTML = `<div class="m-head">${tabs}</div><div class="m-body">${body}</div>`;
+    el.querySelectorAll<HTMLElement>('[data-mmode]').forEach(b => b.onclick = () => { this.meterMode = b.dataset.mmode as MeterMode; this.meterDetail = null; this.renderMeter(); });
+    el.querySelectorAll<HTMLElement>('[data-mid]').forEach(b => b.onclick = () => { this.meterDetail = b.dataset.mid!; $('tooltip').style.display = 'none'; this.renderMeter(); });
+    el.querySelectorAll<HTMLElement>('[data-mback]').forEach(b => b.onclick = () => { this.meterDetail = null; this.renderMeter(); });
+  }
+
+  /** Récapitulatif du compteur pour l'écran de fin. */
+  private meterSummary(): string {
+    const heroes = this.b.s.units.filter(u => u.team === 'hero');
+    const cell = (m: MeterMode, id: string) => {
+      const t = this.meter.data[m][id]?.total ?? 0;
+      const best = Math.max(0, ...heroes.map(h => this.meter.data[m][h.id]?.total ?? 0));
+      return `<td class="${t && t === best && m !== 'subis' ? 'best' : ''}">${fmt(t)}<small> ${fmt(this.meter.perTurn(id, t))}/t</small></td>`;
+    };
+    return `<table class="m-sum"><tr><th></th>${(Object.keys(MODE_NAME) as MeterMode[]).map(m => `<th>${MODE_NAME[m]}</th>`).join('')}</tr>
+      ${heroes.map(h => `<tr><td class="m-hero" style="color:${CLASS_COLOR[h.kind]}"><img src="${PORTRAITS[h.kind]}" alt="">${esc(h.name)}</td>${cell('degats', h.id)}${cell('soins', h.id)}${cell('subis', h.id)}</tr>`).join('')}</table>`;
   }
 
   private portrait(u: Unit, cls = '') {
@@ -405,6 +464,7 @@ export class Hud {
     o.innerHTML = `<div class="menu end ${outcome}">
       <h1>${outcome === 'victory' ? 'Victoire' : 'Défaite'}</h1>
       <div class="sub">${outcome === 'victory' ? `Combat remporté en ${this.b.s.turn} tours` : 'Votre groupe est tombé. Adaptez votre stratégie'} — difficulté ${DIFFICULTY[this.b.s.difficulty].name}.</div>
+      ${this.meterSummary()}
       ${loot.length ? `<h3 class="loot-title">Butin</h3><div class="loot">${loot.map(it => this.itemCard(it, ` · pour ${esc(TEMPLATES[it.cls].name)}`)).join('')}</div>` : ''}
       <div class="cards"><button class="card" data-enc="${id}"><b>Rejouer</b></button>${loot.length ? '<button class="card" data-champ="1"><b>Champions</b><span>Équiper le butin</span></button>' : ''}<button class="card" data-menu="1"><b>Menu</b></button></div></div>`;
     o.querySelector<HTMLElement>('[data-enc]')!.onclick = () => this.act.startEncounter(id);

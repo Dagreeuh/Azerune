@@ -12,6 +12,8 @@ npm run dev        # puis ouvrir http://localhost:5173
 
 Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?combat=gardienne` (ajouter `&difficulte=heroique`).
 
+Compteur de dégâts à droite (Dégâts / Soins / Subis ; clic sur un héros pour le détail par capacité).
+
 Talents, équipement et sac : bouton **Champions** du menu. Chaque victoire donne du butin ; le profil est conservé dans le navigateur (`localStorage`).
 
 ## Commandes

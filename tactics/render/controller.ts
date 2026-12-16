@@ -59,6 +59,7 @@ export class Controller {
     this.scene.sync();
     this.hud.refresh();
     await this.scene.play(ev, this.b.s, e => {
+      this.hud.meter.push(e, id => this.b.unit(id));
       this.hud.log([e]);
       if (REFRESH.has(e.t)) this.hud.refresh();
     });
