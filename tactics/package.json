@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "sim": "vite-node sim/run.ts"
+    "sim": "vite-node sim/run.ts",
+    "mythic": "vite-node sim/mythic.ts"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.1",

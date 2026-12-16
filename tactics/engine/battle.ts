@@ -2,11 +2,12 @@ import { ABILITIES, K, REACTIONS, TIME_COST } from '../data/abilities';
 import { TEMPLATES } from '../data/units';
 import { defaultLoadout, gearTotals } from '../data/items';
 import { RESOURCE_MAX } from '../data/talents';
+import { keyScale } from '../data/dungeon';
 import { STATUS_INFO } from '../data/statuses';
 import { planIntent, runAI } from './ai';
 import { DIRS, areaCells, dist, eq, hasLos, idx, inBounds, isBlocked, opposite, reachable, unitAt } from './grid';
 import type {
-  AbilityDef, BattleEvent, BattleState, Difficulty, EncounterDef, HeroLoadout, Pos, PreviewEntry, ReactionDef, StatusId, Tier, Unit, Zone,
+  AbilityDef, BattleEvent, BattleState, Difficulty, EncounterDef, HeroLoadout, MythicMods, Pos, PreviewEntry, ReactionDef, StatusId, Tier, Unit, Zone,
 } from './types';
 
 export const DIFFICULTY: Record<Difficulty, { name: string; enemy: number }> = {
@@ -42,7 +43,7 @@ export class Battle {
   constructor(state: BattleState) { this.s = state; }
 
   // ───────────────────────── création ─────────────────────────
-  static create(enc: EncounterDef, seed = 1, difficulty: Difficulty = 'normal', loadouts: Record<string, HeroLoadout> = {}): Battle {
+  static create(enc: EncounterDef, seed = 1, difficulty: Difficulty = 'normal', loadouts: Record<string, HeroLoadout> = {}, mythic?: MythicMods): Battle {
     const blocked: boolean[] = [];
     const braziers: Pos[] = [];
     for (let y = 0; y < enc.height; y++) for (let x = 0; x < enc.width; x++) {
@@ -53,7 +54,7 @@ export class Battle {
     const s: BattleState = {
       encounterId: enc.id, width: enc.width, height: enc.height, blocked, braziers,
       units: [], zones: [], time: 0, currentId: null, momentum: 0, rng: seed >>> 0 || 1,
-      outcome: 'ongoing', turn: 0, seq: 0, difficulty,
+      outcome: 'ongoing', turn: 0, seq: 0, difficulty: mythic ? 'normal' : difficulty, mythic, downs: 0,
     };
     const b = new Battle(s);
     for (const [kind, pos] of Object.entries(enc.heroes)) b.spawn(kind, pos, kind, undefined, loadouts[kind] ?? defaultLoadout(kind));
@@ -68,7 +69,7 @@ export class Battle {
 
   spawn(kind: string, pos: Pos, id: string, nextAt?: number, loadout?: HeroLoadout): Unit {
     const t = TEMPLATES[kind];
-    const f = t.team === 'enemy' ? DIFFICULTY[this.s.difficulty].enemy : 1;
+    const f = t.team === 'enemy' ? DIFFICULTY[this.s.difficulty].enemy * this.affixScale(!!t.boss) : 1;
     const scale = (v: number) => Math.round(v * f);
     const g = gearTotals(loadout?.items ?? []);
     const talents = [...(loadout?.talents ?? [])];
@@ -77,7 +78,7 @@ export class Battle {
       id, name: t.name, team: t.team, kind, role: t.role, pos: { ...pos },
       hp, maxHp: hp, power: scale(t.power) + g.power, armor: Math.max(t.armor, g.armor), move: t.move,
       crit: (t.crit ?? 0) + g.crit, haste: (t.haste ?? 0) + g.haste, mastery: (t.mastery ?? 0) + g.mastery, versa: (t.versa ?? 0) + g.versa,
-      speed: t.speed ?? 1,
+      speed: (t.speed ?? 1) / (t.team === 'enemy' && this.affix('ferveur') ? 1.15 : 1),
       resource: t.resource ? { kind: t.resource.kind, cur: t.resource.start, max: talents.reduce((m, id) => RESOURCE_MAX[id] ?? m, t.resource.max) } : undefined,
       abilities: [...t.abilities], reactions: [...(t.reactions ?? [])], cooldowns: {}, statuses: [],
       nextAt: nextAt ?? t.initiative + this.s.units.length * 0.01, armed: null, cast: null,
@@ -104,6 +105,15 @@ export class Battle {
   alive(team?: 'hero' | 'enemy'): Unit[] { return this.s.units.filter(u => u.state === 'alive' && (!team || u.team === team)); }
   status(u: Unit, id: StatusId) { return u.statuses.find(st => st.id === id); }
   has(u: Unit, id: StatusId) { return u.statuses.some(st => st.id === id); }
+  affix(id: string): boolean { return !!this.s.mythic?.affixes.includes(id); }
+
+  /** Renforcement des ennemis par la clé Mythique+ et ses affixes. */
+  private affixScale(boss: boolean): number {
+    const m = this.s.mythic;
+    if (!m) return 1;
+    return keyScale(m.level) * (boss ? (this.affix('tyran') ? 1.2 : 1) : (this.affix('garnison') ? 1.2 : 1));
+  }
+
   tal(u: Unit | undefined, id: string): boolean { return !!u && u.talents.includes(id); }
   perk(u: Unit | undefined, id: string): boolean { return !!u && u.perks.includes(id); }
 
@@ -896,15 +906,34 @@ export class Battle {
     if (u.team === 'hero') {
       u.state = 'downed';
       u.downedTurns = 2;
+      this.s.downs++;
       for (const st of [...u.statuses]) this.removeStatus(u, st.id);
       this.emit({ t: 'downed', unitId: u.id });
     } else {
       u.state = 'dead';
       u.statuses = [];
       this.emit({ t: 'death', unitId: u.id });
+      this.onEnemyDeath(u);
     }
     for (const e of this.alive('enemy')) if (e.intent?.targetId === u.id && !e.cast) planIntent(this, e);
     this.checkOutcome();
+  }
+
+  /** Affixes déclenchés par la mort d'un ennemi. */
+  private onEnemyDeath(u: Unit) {
+    if (this.affix('exaltation')) {
+      for (const e of this.alive('enemy')) {
+        if (dist(e.pos, u.pos) > 3) continue;
+        e.power = Math.round(e.power * 1.15);
+        const st = this.status(e, 'exalte');
+        this.addStatus(e, 'exalte', 999, { stacks: (st?.stacks ?? 0) + 1 });
+        this.label(e, 'Exaltation');
+      }
+    }
+    if (this.affix('braises')) {
+      const cells = areaCells(this.s, 'cross', u.pos, u.pos).filter(c => !isBlocked(this.s, c));
+      this.addZone('fire', cells, 200, K.feuAuSol, u);
+    }
   }
 
   private summonAdds(boss: Unit) {

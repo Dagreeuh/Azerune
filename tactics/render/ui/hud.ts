@@ -1,4 +1,5 @@
 import { ABILITIES, REACTIONS, TIME_COST } from '../../data/abilities';
+import { AFFIXES, DUNGEON, dungeonIlvl, keyScale, roomTurns } from '../../data/dungeon';
 import { ENCOUNTERS } from '../../data/encounters';
 import { ARMOR_TYPE, PERKS, RARITY, SEC_NAME, SLOTS, SLOT_NAME, avgIlvl, gearTotals } from '../../data/items';
 import { TALENTS, TALENT_BY_ID } from '../../data/talents';
@@ -7,7 +8,7 @@ import { STATUS_INFO } from '../../data/statuses';
 import type { Battle } from '../../engine/battle';
 import { DIFFICULTY } from '../../engine/battle';
 import type { BattleEvent, Difficulty, Item, SecStat, Unit } from '../../engine/types';
-import { HERO_KINDS, type Profile, chooseTalent, discard, equip, equippedItems, isEquipped, resetProfile } from '../profile';
+import { HERO_KINDS, type KeyResult, type KeyRun, type Profile, chooseTalent, discard, equip, equippedItems, isEquipped, resetProfile } from '../profile';
 import { MODE_NAME, Meter, type MeterMode, sourceName } from '../meter';
 import { PORTRAITS } from '../sprites';
 
@@ -37,6 +38,9 @@ export interface HudActions {
   toggleSpeed(): void;
   startEncounter(id: string): void;
   menu(): void;
+  startKey(): void;
+  startRoom(): void;
+  abandonKey(): void;
 }
 
 export class Hud {
@@ -49,6 +53,10 @@ export class Hud {
   difficulty: Difficulty = 'normal';
   profile!: Profile;
   meter = new Meter();
+  /** Clé Mythique+ en cours, ou null. */
+  run: KeyRun | null = null;
+  /** Écran où revient le bouton Retour des Champions. */
+  private champBack = () => this.showMenu();
   private meterMode: MeterMode = 'degats';
   private meterDetail: string | null = null;
   private champKind = 'guerrier';
@@ -72,12 +80,13 @@ export class Hud {
     tip.style.left = `${x}px`; tip.style.top = `${y}px`;
   }
 
-  setup(b: Battle) {
+  /** Nouveau combat ; keepMeter conserve le compteur (salles d'une même clé). */
+  setup(b: Battle, keepMeter = false) {
     this.b = b;
     this.logLines = [];
     this.inspected = null;
     this.selected = null;
-    this.meter = new Meter();
+    if (!keepMeter) this.meter = new Meter();
     this.meterDetail = null;
     $('log').innerHTML = '';
     this.refresh();
@@ -92,6 +101,38 @@ export class Hud {
     this.renderInspect();
     this.renderActions();
     this.renderMeter();
+    this.renderRun();
+  }
+
+  // ───────────────────────── Mythique+ : suivi de la clé ─────────────────────────
+  /** Tours écoulés depuis le début de la clé, salle en cours comprise. */
+  runTurns(): number {
+    const r = this.run!;
+    return r.turns + (this.b?.s.outcome === 'ongoing' ? roomTurns(this.b.s) : 0);
+  }
+
+  private affixChips(ids: string[]): string {
+    return ids.map(id => `<span class="affix" data-tip="${esc(`<b>${AFFIXES[id].name}</b><br>${AFFIXES[id].desc}`)}">${esc(AFFIXES[id].name)}</span>`).join('');
+  }
+
+  private timerBar(turns: number): string {
+    const lim = DUNGEON.limit;
+    const cls = turns > lim ? 'late' : turns <= lim * 0.8 ? 'fast' : 'ok';
+    return `<div class="key-bar ${cls}" data-tip="Moins de ${Math.floor(lim * 0.8)} tours : clé +2 · dans la limite : +1 · au-delà : −1">
+      <div style="width:${Math.min(100, (turns / lim) * 100)}%"></div><i style="left:80%"></i><span>${turns.toFixed(1)} / ${lim} tours</span></div>`;
+  }
+
+  private renderRun() {
+    const el = $('mplus');
+    if (!this.run) { el.innerHTML = ''; el.style.display = 'none'; return; }
+    const r = this.run;
+    const downs = r.downs + (this.b?.s.outcome === 'ongoing' ? this.b.s.downs : 0);
+    el.style.display = '';
+    el.innerHTML = `<div class="key-title">${esc(DUNGEON.name)} <b>+${r.level}</b></div>
+      <div class="key-room">Salle ${r.room + 1}/${DUNGEON.rooms.length} — ${esc(ENCOUNTERS[DUNGEON.rooms[r.room]].name)}</div>
+      ${this.timerBar(this.runTurns())}
+      <div class="key-info"><span data-tip="+${DUNGEON.deathPenalty} tours par héros à terre">À terre : ${downs}</span><span data-tip="+${DUNGEON.wipePenalty} tours par groupe vaincu">Échecs : ${r.wipes}</span></div>
+      <div class="affixes">${this.affixChips(r.affixes)}</div>`;
   }
 
   // ───────────────────────── compteur de dégâts ─────────────────────────
@@ -339,15 +380,24 @@ export class Hud {
 
   // ───────────────────────── écrans ─────────────────────────
   showMenu() {
+    if (this.run && this.b?.s.outcome === 'ongoing') { this.showPause(); return; }
+    this.champBack = () => this.showMenu();
     const o = $('overlay');
     o.className = 'show';
+    const k = this.profile.key;
     o.innerHTML = `<div class="menu">
-      <h1>Prototype tactique</h1><div class="sub">Culte du feu — deux combats pour tester les mécaniques</div>
+      <h1>Prototype tactique</h1><div class="sub">Culte du feu — trois combats et un donjon Mythique+</div>
       <div class="diff">Difficulté :
-        <button class="diff-btn ${this.difficulty === 'normal' ? 'on' : ''}" data-diff="normal" data-tip="Ennemis −20 % de PV et de dégâts. Pour découvrir le jeu.">Normal</button>
-        <button class="diff-btn ${this.difficulty === 'heroique' ? 'on' : ''}" data-diff="heroique" data-tip="Ennemis à pleine puissance. Pour les groupes rodés.">Héroïque</button>
+        <button class="diff-btn ${this.difficulty === 'normal' ? 'on' : ''}" data-diff="normal" data-tip="Ennemis −10 % de PV et de dégâts. Pour découvrir le jeu.">Normal</button>
+        <button class="diff-btn ${this.difficulty === 'heroique' ? 'on' : ''}" data-diff="heroique" data-tip="Ennemis +14 % de PV et de dégâts. Pour les groupes rodés.">Héroïque</button>
       </div>
       <div class="cards">${Object.values(ENCOUNTERS).map(e => `<button class="card" data-enc="${e.id}"><b>${esc(e.name)}</b><span>${esc(e.subtitle)}</span></button>`).join('')}</div>
+      <div class="key-card">
+        <div class="key-card-head"><b>Mythique+ — ${esc(DUNGEON.name)} <span class="key-lvl">+${k.level}</span></b>
+          <span>3 salles à la suite · limite ${DUNGEON.limit} tours · ennemis : base Normal +${Math.round((keyScale(k.level) - 1) * 100)} %${k.best ? ` · record +${k.best}` : ''}</span></div>
+        <div class="affixes">${this.affixChips(k.affixes)}</div>
+        <div class="key-card-foot"><span>Butin : 2 objets niv. ${dungeonIlvl(k.level)}, +1 dans les temps</span><button class="key-go" data-key="1">Lancer la clé</button></div>
+      </div>
       <button class="champ-link" data-champ="1">
         <span class="champ-link-title">Champions — talents et équipement</span>
         <span class="champ-link-heroes">${HERO_KINDS.map(k => `<span><img src="${PORTRAITS[k]}" alt="">niv. ${avgIlvl(equippedItems(this.profile, k))}</span>`).join('')}</span>
@@ -367,6 +417,76 @@ export class Hud {
     o.querySelectorAll<HTMLElement>('[data-enc]').forEach(el => el.onclick = () => this.act.startEncounter(el.dataset.enc!));
     o.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { this.difficulty = el.dataset.diff as Difficulty; this.showMenu(); });
     o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions();
+    o.querySelector<HTMLElement>('[data-key]')!.onclick = () => this.act.startKey();
+  }
+
+  // ───────────────────────── Mythique+ : écrans ─────────────────────────
+  private showPause() {
+    const o = $('overlay');
+    o.className = 'show';
+    o.innerHTML = `<div class="menu">
+      <h1>Pause</h1><div class="sub">${esc(DUNGEON.name)} +${this.run!.level} en cours — ${this.runTurns().toFixed(1)} / ${DUNGEON.limit} tours.</div>
+      <div class="cards"><button class="card" data-resume="1"><b>Reprendre</b></button>
+      <button class="card" data-abandon="1"><b>Abandonner la clé</b><span>La clé perd un niveau.</span></button></div></div>`;
+    o.querySelector<HTMLElement>('[data-resume]')!.onclick = () => this.hideOverlay();
+    o.querySelector<HTMLElement>('[data-abandon]')!.onclick = () => this.act.abandonKey();
+  }
+
+  /** Entre deux salles : PV et ressources remis à neuf, talents et équipement modifiables. */
+  showRoomClear() {
+    const r = this.run!;
+    this.champBack = () => this.showRoomClear();
+    const o = $('overlay');
+    o.className = 'show';
+    o.innerHTML = `<div class="menu end victory">
+      <h1>Salle terminée</h1>
+      <div class="sub">${esc(ENCOUNTERS[DUNGEON.rooms[r.room - 1]].name)} nettoyé. Le groupe reprend son souffle : PV et ressources remis à neuf.</div>
+      ${this.timerBar(r.turns)}
+      ${this.meterSummary()}
+      <div class="cards"><button class="card" data-next="1"><b>Salle suivante</b><span>${esc(ENCOUNTERS[DUNGEON.rooms[r.room]].name)}</span></button>
+      <button class="card" data-champ="1"><b>Champions</b><span>Talents et équipement</span></button>
+      <button class="card" data-abandon="1"><b>Abandonner</b><span>Clé −1</span></button></div></div>`;
+    o.querySelector<HTMLElement>('[data-next]')!.onclick = () => this.act.startRoom();
+    o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions();
+    o.querySelector<HTMLElement>('[data-abandon]')!.onclick = () => this.act.abandonKey();
+  }
+
+  /** Le groupe est tombé : on recommence la salle, avec la pénalité de temps. */
+  showWipe() {
+    const r = this.run!;
+    this.champBack = () => this.showWipe();
+    const o = $('overlay');
+    o.className = 'show';
+    o.innerHTML = `<div class="menu end defeat">
+      <h1>Groupe vaincu</h1>
+      <div class="sub">+${DUNGEON.wipePenalty} tours de pénalité. Le chrono continue : recommencez la salle ou abandonnez la clé.</div>
+      ${this.timerBar(r.turns)}
+      ${this.meterSummary()}
+      <div class="cards"><button class="card" data-retry="1"><b>Recommencer la salle</b><span>${esc(ENCOUNTERS[DUNGEON.rooms[r.room]].name)}</span></button>
+      <button class="card" data-champ="1"><b>Champions</b><span>Talents et équipement</span></button>
+      <button class="card" data-abandon="1"><b>Abandonner</b><span>Clé −1</span></button></div></div>`;
+    o.querySelector<HTMLElement>('[data-retry]')!.onclick = () => this.act.startRoom();
+    o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions();
+    o.querySelector<HTMLElement>('[data-abandon]')!.onclick = () => this.act.abandonKey();
+  }
+
+  /** Clé terminée : temps, évolution de la clé, butin. */
+  showKeyEnd(r: KeyRun, res: KeyResult) {
+    this.champBack = () => this.showMenu();
+    const o = $('overlay');
+    o.className = 'show';
+    const change = res.to === res.from ? 'Clé inchangée' : res.delta > 0 ? `Clé améliorée de ${res.delta} niveau${res.delta > 1 ? 'x' : ''}` : 'Clé dégradée d’un niveau';
+    o.innerHTML = `<div class="menu end ${res.inTime ? 'victory' : 'defeat'}">
+      <h1>${res.inTime ? 'Dans les temps !' : 'Hors délai'}</h1>
+      <div class="sub">${esc(DUNGEON.name)} +${r.level} terminé en ${r.turns.toFixed(1)} tours (limite ${DUNGEON.limit}) · ${r.downs} à terre · ${r.wipes} échec${r.wipes > 1 ? 's' : ''}.<br>
+        ${change} : <b class="key-lvl">+${res.from}</b> → <b class="key-lvl">+${res.to}</b>, nouveaux affixes : ${this.profile.key.affixes.map(a => AFFIXES[a].name).join(', ')}.</div>
+      ${this.timerBar(r.turns)}
+      ${this.meterSummary()}
+      <h3 class="loot-title">Butin</h3><div class="loot">${res.loot.map(it => this.itemCard(it, ` · pour ${esc(TEMPLATES[it.cls].name)}`)).join('')}</div>
+      <div class="cards"><button class="card" data-key="1"><b>Lancer la clé +${res.to}</b></button><button class="card" data-champ="1"><b>Champions</b><span>Équiper le butin</span></button><button class="card" data-menu="1"><b>Menu</b></button></div></div>`;
+    o.querySelector<HTMLElement>('[data-key]')!.onclick = () => this.act.startKey();
+    o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions(res.loot[0]?.cls);
+    o.querySelector<HTMLElement>('[data-menu]')!.onclick = () => this.act.menu();
   }
 
   // ───────────────────────── champions : talents et équipement ─────────────────────────
@@ -451,13 +571,14 @@ export class Hud {
     });
     o.querySelectorAll<HTMLElement>('[data-eq]').forEach(el => el.onclick = () => { equip(p, el.dataset.eq!); $('tooltip').style.display = 'none'; this.showChampions(kind); });
     o.querySelectorAll<HTMLElement>('[data-x]').forEach(el => el.onclick = () => { discard(p, el.dataset.x!); $('tooltip').style.display = 'none'; this.showChampions(kind); });
-    o.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.showMenu();
+    o.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.champBack();
     o.querySelector<HTMLElement>('[data-reset]')!.onclick = () => {
       if (confirm('Réinitialiser talents, équipement et sac ?')) { this.profile = resetProfile(); this.showChampions(kind); }
     };
   }
 
   showEnd(outcome: 'victory' | 'defeat', loot: Item[] = []) {
+    this.champBack = () => this.showMenu();
     const o = $('overlay');
     o.className = 'show';
     const id = this.b.s.encounterId;

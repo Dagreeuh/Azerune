@@ -1,5 +1,6 @@
 // Profil du joueur (talents, équipement, sac), conservé dans le navigateur.
-import { PERKS, STARTER, rollLoot } from '../data/items';
+import { MIN_KEY, keyDelta, rollAffixes } from '../data/dungeon';
+import { PERKS, STARTER, rollLoot, rollMythicLoot } from '../data/items';
 import { TALENTS, defaultTalents } from '../data/talents';
 import type { Difficulty, HeroLoadout, Item, Slot } from '../engine/types';
 
@@ -12,10 +13,16 @@ export interface Profile {
   equipped: Record<string, Record<Slot, string>>;
   items: Item[];
   heroicBossWins: number;
+  /** Clé Mythique+ en poche. */
+  key: KeyState;
 }
 
+export interface KeyState { level: number; index: number; affixes: string[]; best: number }
+
+const newKey = (level: number, index: number, best: number): KeyState => ({ level, index, affixes: rollAffixes(level, index), best });
+
 function fresh(): Profile {
-  const p: Profile = { talents: {}, equipped: {}, items: [], heroicBossWins: 0 };
+  const p: Profile = { talents: {}, equipped: {}, items: [], heroicBossWins: 0, key: newKey(MIN_KEY, 0, 0) };
   for (const k of HERO_KINDS) {
     p.talents[k] = defaultTalents(k);
     p.items.push(...STARTER[k]);
@@ -31,6 +38,7 @@ export function loadProfile(): Profile {
       const p = JSON.parse(raw) as Profile;
       if (p.items && p.equipped && p.talents) {
         // talents d'une ancienne version : on remet le premier choix du rang
+        p.key ??= newKey(MIN_KEY, 0, 0);
         for (const k of HERO_KINDS) p.talents[k] = TALENTS[k].map((rank, i) => (rank.some(t => t.id === p.talents[k]?.[i]) ? p.talents[k][i] : rank[0].id));
         return p;
       }
@@ -80,9 +88,16 @@ export function discard(p: Profile, uid: string) {
 /** Tire et range le butin d'une victoire. */
 export function award(p: Profile, encounterId: string, difficulty: Difficulty): Item[] {
   const boss = encounterId === 'gardienne' && difficulty === 'heroique';
-  const owned = p.items.map(i => i.perk).filter((x): x is string => !!x && !!PERKS[x]?.legendary);
-  const loot = rollLoot(encounterId, difficulty, { classes: HERO_KINDS, ownedLegendaries: owned, firstHeroicBoss: boss && p.heroicBossWins === 0 });
+  const loot = rollLoot(encounterId, difficulty, { classes: HERO_KINDS, ownedLegendaries: ownedLegendaries(p), firstHeroicBoss: boss && p.heroicBossWins === 0 });
   if (boss) p.heroicBossWins++;
+  stash(p, loot);
+  return loot;
+}
+
+const ownedLegendaries = (p: Profile) => p.items.map(i => i.perk).filter((x): x is string => !!x && !!PERKS[x]?.legendary);
+
+/** Range des objets dans le sac et sauvegarde. */
+function stash(p: Profile, loot: Item[]) {
   p.items.push(...loot);
   // sac plein : on jette les plus vieux objets non équipés
   while (p.items.filter(i => !isEquipped(p, i)).length > BAG_MAX) {
@@ -91,5 +106,27 @@ export function award(p: Profile, encounterId: string, difficulty: Difficulty): 
     p.items = p.items.filter(i => i !== old);
   }
   saveProfile(p);
-  return loot;
+}
+
+/** Clé en cours : niveau et affixes figés au lancement, temps cumulé des salles terminées. */
+export interface KeyRun { level: number; affixes: string[]; room: number; turns: number; downs: number; wipes: number }
+
+export interface KeyResult { inTime: boolean; delta: number; from: number; to: number; loot: Item[] }
+
+/** Fin d'une clé terminée : butin, puis nouvelle clé (+2, +1 ou −1 selon le temps) avec de nouveaux affixes. */
+export function completeKey(p: Profile, turns: number, limit: number): KeyResult {
+  const from = p.key.level;
+  const inTime = turns <= limit;
+  const delta = keyDelta(turns, limit);
+  const loot = rollMythicLoot(from, inTime, { classes: HERO_KINDS, ownedLegendaries: ownedLegendaries(p), firstHeroicBoss: false });
+  const to = Math.max(MIN_KEY, from + delta);
+  p.key = newKey(to, p.key.index + 1, inTime ? Math.max(p.key.best, from) : p.key.best);
+  stash(p, loot);
+  return { inTime, delta, from, to, loot };
+}
+
+/** Clé abandonnée : elle perd un niveau. */
+export function abandonKey(p: Profile) {
+  p.key = newKey(Math.max(MIN_KEY, p.key.level - 1), p.key.index + 1, p.key.best);
+  saveProfile(p);
 }

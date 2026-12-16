@@ -9,7 +9,7 @@ export type UnitState = 'alive' | 'downed' | 'dead';
 
 export type StatusId =
   | 'expose' | 'ralenti' | 'gele' | 'saignement' | 'provoque' | 'affaibli'
-  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive';
+  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive' | 'exalte';
 
 export interface Status {
   id: StatusId;
@@ -174,7 +174,11 @@ export interface BattleState {
   turn: number;            // nombre total de tours joués
   seq: number;
   difficulty: Difficulty;
+  mythic?: MythicMods;     // clé Mythique+ en cours
+  downs: number;           // héros tombés à terre pendant ce combat
 }
+
+export interface MythicMods { level: number; affixes: string[] }
 
 export type BattleEvent =
   | { t: 'turnStart'; unitId: string }

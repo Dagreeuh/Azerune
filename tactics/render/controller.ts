@@ -1,11 +1,12 @@
 import { ABILITIES } from '../data/abilities';
+import { DUNGEON, roomTurns } from '../data/dungeon';
 import { ENCOUNTERS } from '../data/encounters';
 import { Battle } from '../engine/battle';
 import { eq, unitAt } from '../engine/grid';
 import type { BattleEvent, BattleState, Pos } from '../engine/types';
 import { playHeroTurn } from '../sim/bot';
 import type { BattleScene } from './BattleScene';
-import { award, loadProfile, loadouts } from './profile';
+import { abandonKey, award, completeKey, loadProfile, loadouts } from './profile';
 import { Hud } from './ui/hud';
 
 const REFRESH = new Set(['turnStart', 'damage', 'heal', 'resource', 'statusAdd', 'statusRemove', 'momentum', 'rupture', 'downed', 'revive', 'death', 'castStart', 'castResolve', 'castCancel', 'summon', 'reaction']);
@@ -31,6 +32,9 @@ export class Controller {
       toggleSpeed: () => { this.hud.speed = this.hud.speed === 1 ? 2 : this.hud.speed === 2 ? 3 : 1; this.scene.spd = this.hud.speed; this.hud.refresh(); },
       startEncounter: id => this.start(id),
       menu: () => this.hud.showMenu(),
+      startKey: () => this.startKey(),
+      startRoom: () => this.startRoom(),
+      abandonKey: () => { abandonKey(this.hud.profile); this.hud.run = null; this.hud.refresh(); this.hud.showMenu(); },
     });
     this.hud.profile = loadProfile();
     scene.onHover = p => this.onHover(p);
@@ -38,11 +42,31 @@ export class Controller {
     window.addEventListener('keydown', e => this.onKey(e));
   }
 
+  private seed() { return (Date.now() % 1_000_000) + 1; }
+
   start(id: string) {
+    this.hud.run = null;
+    this.launch(Battle.create(ENCOUNTERS[id], this.seed(), this.hud.difficulty, loadouts(this.hud.profile)));
+  }
+
+  /** Lance la clé Mythique+ en poche : 3 salles à la suite. */
+  startKey() {
+    const k = this.hud.profile.key;
+    this.hud.run = { level: k.level, affixes: [...k.affixes], room: 0, turns: 0, downs: 0, wipes: 0 };
+    this.startRoom();
+  }
+
+  /** Salle en cours de la clé (nouveau combat : PV et ressources à neuf). */
+  startRoom() {
+    const r = this.hud.run!;
+    this.launch(Battle.create(ENCOUNTERS[DUNGEON.rooms[r.room]], this.seed(), 'normal', loadouts(this.hud.profile), { level: r.level, affixes: r.affixes }), r.room > 0 || r.wipes > 0);
+  }
+
+  private launch(b: Battle, keepMeter = false) {
     this.hud.hideOverlay();
-    this.b = Battle.create(ENCOUNTERS[id], (Date.now() % 1_000_000) + 1, this.hud.difficulty, loadouts(this.hud.profile));
+    this.b = b;
     this.scene.build(this.b);
-    this.hud.setup(this.b);
+    this.hud.setup(this.b, keepMeter);
     this.mode = { kind: 'none' };
     const before = structuredClone(this.b.s);
     void this.play(this.b.start(), before);
@@ -83,6 +107,7 @@ export class Controller {
     if (this.b.s.outcome !== 'ongoing') {
       this.scene.clearHighlights();
       const won = this.b.s.outcome === 'victory';
+      if (this.hud.run) { this.afterRoom(won); return; }
       const loot = won ? award(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty) : [];
       setTimeout(() => this.hud.showEnd(won ? 'victory' : 'defeat', loot), 700);
       return;
@@ -92,6 +117,23 @@ export class Controller {
     const u = this.b.current()!;
     this.mode = u.moved ? { kind: 'none' } : { kind: 'move' };
     this.highlight();
+  }
+
+  /** Fin d'une salle de la clé : cumul du temps, puis salle suivante, échec ou fin de clé. */
+  private afterRoom(won: boolean) {
+    const r = this.hud.run!;
+    r.turns += roomTurns(this.b.s);
+    r.downs += this.b.s.downs;
+    let show: () => void;
+    if (!won) { r.wipes++; r.turns += DUNGEON.wipePenalty; show = () => this.hud.showWipe(); }
+    else if (r.room < DUNGEON.rooms.length - 1) { r.room++; show = () => this.hud.showRoomClear(); }
+    else {
+      const res = completeKey(this.hud.profile, r.turns, DUNGEON.limit);
+      this.hud.run = null;
+      show = () => this.hud.showKeyEnd(r, res);
+    }
+    this.hud.refresh();
+    setTimeout(show, 700);
   }
 
   private highlight() {

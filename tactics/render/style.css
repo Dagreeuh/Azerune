@@ -238,3 +238,27 @@ button { font-family: inherit; font-variant-ligatures: none; color: inherit; cur
 .m-sum td.best { color: #ffe45c; }
 .m-sum td.m-hero { text-align: left; display: flex; align-items: center; gap: 4px; }
 .m-sum td.m-hero img { width: 18px; height: 18px; image-rendering: pixelated; }
+
+/* ───────── Mythique+ ───────── */
+#mplus { flex: 0 0 auto; padding: 7px 8px; font-size: 12px; background: linear-gradient(180deg, #2a1a10, #1a1009); border: 2px solid var(--gold); }
+.key-title { font-size: 14px; color: #ffe0b0; font-weight: 700; }
+.key-lvl, .key-title b { color: #ffb347; }
+.key-room { color: var(--muted); margin: 2px 0 5px; }
+.key-bar { position: relative; height: 16px; background: #0d0913; border: 2px solid var(--edge-hi); margin: 4px 0 8px; }
+.key-bar > div { height: 100%; background: #4ade80; transition: width .3s; }
+.key-bar.ok > div { background: #fbbf24; }
+.key-bar.late > div { background: #ef4444; }
+.key-bar i { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff8; }
+.key-bar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 12px; color: #fff; text-shadow: 1px 1px 0 #000; }
+.key-info { display: flex; gap: 10px; color: #d8cde6; margin-bottom: 4px; }
+.affixes { display: flex; flex-wrap: wrap; gap: 4px; }
+.affix { padding: 1px 6px; font-size: 11px; color: #ffcf9e; background: #3a1d0e; border: 1px solid #a8542a; cursor: help; }
+.key-card { padding: 10px 12px; margin-bottom: 14px; border: 2px solid #ff8a3d; background: linear-gradient(180deg, #33190c, #1f100a); box-shadow: inset 0 0 18px #ff6a1f22; }
+.key-card-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.key-card-head b { font-size: 17px; color: #ffe0b0; }
+.key-card-head span, .key-card-foot span { font-size: 12px; color: var(--muted); }
+.key-card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.key-go { padding: 6px 16px; border: 2px solid #ffb347; background: #8a3d12; color: #fff3c4; font-weight: 700; }
+.key-go:hover { background: #a84d18; }
+.end .sub b.key-lvl { font-size: 16px; }
+.key-card-head .key-lvl { font-size: 17px; color: #ffb347; }

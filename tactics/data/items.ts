@@ -1,5 +1,6 @@
 // Équipement : objets de départ, effets épiques et légendaires, génération du butin.
 import type { Difficulty, HeroLoadout, Item, Rarity, SecStat, Slot } from '../engine/types';
+import { dungeonIlvl } from './dungeon';
 import { defaultTalents } from './talents';
 
 export const SLOTS: Slot[] = ['arme', 'armure', 'bijou'];
@@ -96,6 +97,7 @@ const SUFFIX: Record<SecStat, string> = { crit: 'de précision', haste: 'de cél
 
 const LOOT: Record<string, Record<Difficulty, { ilvl: number; count: number }>> = {
   avantPoste: { normal: { ilvl: 103, count: 1 }, heroique: { ilvl: 108, count: 1 } },
+  forge: { normal: { ilvl: 103, count: 1 }, heroique: { ilvl: 108, count: 1 } },
   gardienne: { normal: { ilvl: 108, count: 2 }, heroique: { ilvl: 115, count: 2 } },
 };
 const RARITY_ROLL: Record<Difficulty, [Rarity, number][]> = {
@@ -133,25 +135,38 @@ export interface LootContext {
   firstHeroicBoss: boolean;     // première victoire Héroïque contre la Gardienne
 }
 
-/** Butin d'une victoire. */
-export function rollLoot(encounterId: string, difficulty: Difficulty, ctx: LootContext, r: () => number = Math.random): Item[] {
-  const cfg = LOOT[encounterId]?.[difficulty] ?? { ilvl: 100, count: 1 };
+interface RollCfg { ilvl: number; count: number; weights: [Rarity, number][]; legendary: boolean; guarantee: boolean }
+
+function rollItems(cfg: RollCfg, ctx: LootContext, r: () => number): Item[] {
   const out: Item[] = [];
   const legPool = Object.values(PERKS).filter(p => p.legendary && ctx.classes.includes(p.cls!) && !ctx.ownedLegendaries.includes(p.id));
   for (let i = 0; i < cfg.count; i++) {
-    const canLeg = encounterId === 'gardienne' && difficulty === 'heroique' && legPool.length > 0;
-    if (canLeg && ((i === 0 && ctx.firstHeroicBoss) || r() < 0.15)) {
+    if (cfg.legendary && legPool.length && ((i === 0 && cfg.guarantee) || r() < 0.15)) {
       const p = legPool.splice(Math.floor(r() * legPool.length), 1)[0];
       out.push(makeItem(p.cls!, p.slot, cfg.ilvl, 'legendaire', r, p.id));
       continue;
     }
     let roll = r() * 100;
     let rarity: Rarity = 'inhabituel';
-    for (const [k, w] of RARITY_ROLL[difficulty]) { if (roll < w) { rarity = k; break; } roll -= w; }
+    for (const [k, w] of cfg.weights) { if (roll < w) { rarity = k; break; } roll -= w; }
     const cls = pick(ctx.classes, r);
     const slot = pick(SLOTS, r);
     const perk = rarity === 'epique' && r() < 0.6 ? EPIC_BY_SLOT[slot] : undefined;
     out.push(makeItem(cls, slot, cfg.ilvl, rarity, r, perk));
   }
   return out;
+}
+
+/** Butin d'une victoire. */
+export function rollLoot(encounterId: string, difficulty: Difficulty, ctx: LootContext, r: () => number = Math.random): Item[] {
+  const cfg = LOOT[encounterId]?.[difficulty] ?? { ilvl: 100, count: 1 };
+  const boss = encounterId === 'gardienne' && difficulty === 'heroique';
+  return rollItems({ ...cfg, weights: RARITY_ROLL[difficulty], legendary: boss, guarantee: ctx.firstHeroicBoss }, ctx, r);
+}
+
+/** Butin de fin de Mythique+ : 2 objets, +1 dans les temps ; meilleure rareté avec le niveau de clé. */
+export function rollMythicLoot(level: number, inTime: boolean, ctx: LootContext, r: () => number = Math.random): Item[] {
+  const epic = Math.min(50, 20 + 3 * (level - 2));
+  const weights: [Rarity, number][] = [['inhabituel', Math.max(10, 35 - 3 * (level - 2))], ['rare', 45], ['epique', epic]];
+  return rollItems({ ilvl: dungeonIlvl(level), count: inTime ? 3 : 2, weights, legendary: true, guarantee: false }, ctx, r);
 }

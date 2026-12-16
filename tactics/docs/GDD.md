@@ -136,9 +136,20 @@
 ## 7. Contenu
 
 - ✅ Fin de jeu : **raids** et **donjons Mythique+** (difficulté croissante, affixes).
-- ✅ **Difficulté au choix** : Normal (ennemis −20 % de PV et de dégâts par rapport à l'Héroïque) / Héroïque (pleine puissance). Base des futurs paliers du Mythique+.
-- 🟡 Avec les talents, les ennemis ont été renforcés de 14 % en Héroïque (Normal : environ −20 % par rapport à l'Héroïque) pour garder la même difficulté qu'avant.
+- ✅ **Difficulté au choix** : Normal / Héroïque.
+- 🟡 Calibrage actuel (avec talents et équipement) : ennemis à **90 %** en Normal, **114 %** en Héroïque.
 - ✅ Mythique+ : le chrono devient une **limite de tours** sur tout le donjon ; une mort coûte des tours.
+
+### Mythique+ — Bastion des Cendres
+
+- ✅ 3 salles à la suite : **Avant-poste**, **Forge** (couloir d'incantateurs), **Gardienne**. Entre deux salles : PV et ressources remis à neuf, talents et équipement modifiables.
+- ✅ Temps : 1 tour = 100 unités de la frise ; **+3 tours** par héros à terre ; groupe vaincu → on **recommence la salle**, temps conservé **+10 tours**.
+- 🟡 Limite : **42 tours** (≈ 1,25 × la médiane du pilote automatique à +2).
+- ✅ Clé de départ **+2** ; **+8 %** de PV et de dégâts des ennemis par niveau. Fin en moins de 80 % du temps : clé **+2** ; dans les temps : **+1** ; hors délai : **−1** (minimum +2). Abandon : −1.
+- 🟡 **Base de la clé : Normal (90 %)** au lieu de l'Héroïque, à valider. Raison : la Gardienne en Héroïque est déjà à la limite du pilote ; avec Garnison ou Tyran (+20 %) par-dessus, le groupe ne passait plus (0 à 2 victoires sur 10 en équipement de départ). Avec la base Normal, l'affixe compris, une clé +2 vaut à peu près l'Héroïque (90 % × 1,2 = 108 %) : 10/10 au simulateur, +4 encore faisable, puis l'équipement prend le relais.
+- ✅ Affixes : à +2, **Garnison** (ennemis hors boss +20 %) ou **Tyran** (boss +20 %) en alternance ; à +4, +1 affixe tiré parmi **Exaltation** (mort d'un ennemi → +15 % de puissance aux ennemis à 3 cases ou moins, cumulable), **Braises** (mort → feu sur la case et autour, 2 tours), **Ferveur du culte** (ennemis +15 % plus souvent sur la frise) ; à +7, un 2ᵉ affixe tiré.
+- ✅ Butin : **2 objets**, **+1 dans les temps**, niveau d'objet **110 + 2 × niveau**, épiques plus fréquents avec le niveau ; légendaires possibles (15 %).
+- Interface : carte Mythique+ du menu (clé, affixes, record), suivi de la clé dans la colonne de droite (salle, barre des tours avec repère des 80 %, héros à terre, échecs, affixes), écrans entre les salles, d'échec et de fin ; le compteur de dégâts couvre toute la clé.
 - ❓ Campagne / progression avant la fin de jeu.
 
 ### Prototype — ennemis (thème placeholder : culte du feu)
@@ -181,7 +192,8 @@
 4. ✅ Ennemis du prototype (3-4 types + 1 mini-boss)
 5. ✅ Choix technique
 6. ✅ Prototype : jouable (dossier `tactics/`), retours intégrés
-7. 🟡 Talents et équipement : jouables dans le prototype (écran Champions, butin), en attente de retours
+7. ✅ Talents et équipement : jouables dans le prototype (écran Champions, butin)
+8. 🟡 Mythique+ : Bastion des Cendres jouable (clé, affixes, limite de tours), en attente de retours
 
 ### Périmètre du prototype ✅
 
@@ -190,7 +202,7 @@
 
 ### Prototype — état actuel
 
-- Jouable : les deux combats, les 4 spés, tous les systèmes validés.
+- Jouable : trois combats (Avant-poste, Forge, Gardienne), le Mythique+, les 4 spés, talents et équipement.
 - Équilibrage **préliminaire** réglé au simulateur (le pilote automatique gagne l'Avant-poste en perdant parfois un héros ; la Gardienne est plus exigeante). Chiffres dans `tactics/data/`.
 - ✅ Règle ajoutée pendant le prototypage : la Boule de feu du Pyromancien **suit sa cible** (sinon on l'esquivait toujours gratuitement) ; on la contre en l'interrompant, en protégeant ou en s'écartant de ses alliés.
 

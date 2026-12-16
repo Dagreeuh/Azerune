@@ -10,9 +10,11 @@ npm install
 npm run dev        # puis ouvrir http://localhost:5173
 ```
 
-Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?combat=gardienne` (ajouter `&difficulte=heroique`).
+Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?combat=forge`, `?combat=gardienne` (ajouter `&difficulte=heroique`).
 
 Compteur de dégâts à droite (Dégâts / Soins / Subis ; clic sur un héros pour le détail par capacité).
+
+Mythique+ : carte **Bastion des Cendres** du menu (3 salles à la suite, limite de tours, affixes ; la clé monte ou descend selon le temps).
 
 Talents, équipement et sac : bouton **Champions** du menu. Chaque victoire donne du butin ; le profil est conservé dans le navigateur (`localStorage`).
 
@@ -32,6 +34,7 @@ Talents, équipement et sac : bouton **Champions** du menu. Chaque victoire donn
 ```bash
 npm test                          # tests du moteur
 npm run sim -- gardienne 50 heroique a     # simulateur : rencontre, nombre, difficulté, talents (none|a|b|each)
+npm run mythic -- 2 8 garnison   # Mythique+ simulé : niveau, nombre de clés, affixes
 npm run build                     # build de production dans dist/
 ```
 
