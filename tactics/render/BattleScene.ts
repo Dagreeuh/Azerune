@@ -3,7 +3,8 @@ import { ABILITIES, REACTIONS } from '../data/abilities';
 import { STATUS_INFO } from '../data/statuses';
 import type { Battle } from '../engine/battle';
 import { areaCells } from '../engine/grid';
-import type { BattleEvent, Pos, PreviewEntry, Unit } from '../engine/types';
+import type { BattleEvent, BattleState, Pos, PreviewEntry, Unit } from '../engine/types';
+import { applyEvent } from './viewState';
 import { PX, generateTextures } from './sprites';
 
 export const T = 16 * PX;          // taille d'une case à l'écran
@@ -473,8 +474,13 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: c, radius: r, alpha: 0, duration: 400 / this.spd, ease: 'Cubic.easeOut', onComplete: () => c.destroy() });
   }
 
-  async play(events: BattleEvent[]) {
-    for (const e of events) await this.handle(e);
+  /** Joue les événements un par un ; l'état affiché avance au même rythme que les animations. */
+  async play(events: BattleEvent[], final?: BattleState, onEvent?: (e: BattleEvent) => void) {
+    for (const e of events) {
+      if (final) applyEvent(this.b.s, e, final);
+      await this.handle(e);
+      onEvent?.(e);
+    }
     this.sync();
   }
 
@@ -547,6 +553,8 @@ export class BattleScene extends Phaser.Scene {
         const col = e.kind === 'fire' ? '#ffb347' : e.kind === 'bleed' ? '#ff6b81' : e.kind === 'frost' ? '#bff4ff' : t.team === 'hero' ? '#ff8f8f' : '#ffffff';
         if (e.amount > 0) this.floatText(x + (Math.random() * 16 - 8), y + 6, e.crit ? `${e.amount}!` : `${e.amount}`, e.crit ? '#ffe45c' : col, e.crit ? 28 : 19, 38);
         if (e.absorbed > 0) this.floatText(x + 18, y + 18, `◆${e.absorbed}`, '#ffe680', 14, 22);
+        const tick = e.kind === 'fire' ? 'Brûlure' : e.kind === 'bleed' ? 'Saignement' : e.kind === 'frost' ? 'Grêle' : e.kind === 'sanction' ? 'Sanction' : null;
+        if (tick) { this.floatText(x, y + 30, tick, col, 13, 14, 900); await this.wait(180); }
         this.burst(x, v.c.y - 22, e.crit ? [0xffe45c, 0xffffff] : [0xff5d5d, 0xffffff], e.crit ? 22 : 10, e.crit ? 170 : 110, 'px');
         if (e.crit) { this.cameras.main.shake(120, 0.006); await this.wait(70); }
         await this.wait(70);

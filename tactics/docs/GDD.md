@@ -86,7 +86,7 @@
   - Onde glaciale (N, CD 3) : Ralenti sur les ennemis adjacents.
   - Éclat de glace (N, 2 Conc.) : consomme Gelé → critique + éclats autour.
   - Tempête de grêle (L, 3 Conc., incantation 1 tour) : zone 3×3, dégâts + Ralenti 2 tours.
-  - Transfert (R, CD 3) : téléportation 3 cases, remet la Concentration à 0.
+  - Transfert (R, CD 3) : téléportation 3 cases ; **conserve la Concentration** (sans en gagner ce tour).
   - Réactions : Dissipation (interruption à distance, CD long) · Carapace de glace.
 
 - ✅ Personnalisation : **talents qui modifient les capacités** (barre de capacités fixe par spé).

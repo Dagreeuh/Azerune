@@ -2,10 +2,12 @@ import { ABILITIES } from '../data/abilities';
 import { ENCOUNTERS } from '../data/encounters';
 import { Battle } from '../engine/battle';
 import { eq, unitAt } from '../engine/grid';
-import type { BattleEvent, Pos } from '../engine/types';
+import type { BattleEvent, BattleState, Pos } from '../engine/types';
 import { playHeroTurn } from '../sim/bot';
 import type { BattleScene } from './BattleScene';
 import { Hud } from './ui/hud';
+
+const REFRESH = new Set(['turnStart', 'damage', 'heal', 'resource', 'statusAdd', 'statusRemove', 'momentum', 'rupture', 'downed', 'revive', 'death', 'castStart', 'castResolve', 'castCancel', 'summon', 'reaction']);
 
 type Mode = { kind: 'none' } | { kind: 'move' } | { kind: 'ability'; id: string };
 
@@ -40,16 +42,27 @@ export class Controller {
     this.scene.build(this.b);
     this.hud.setup(this.b);
     this.mode = { kind: 'none' };
-    void this.play(this.b.start());
+    const before = structuredClone(this.b.s);
+    void this.play(this.b.start(), before);
   }
 
-  private async play(ev: BattleEvent[]) {
+  /** Anime les événements à partir de l'état d'avant l'action, sans montrer le résultat en avance. */
+  private async play(ev: BattleEvent[], before: BattleState) {
     this.busy = true;
     this.hud.locked = true;
     this.scene.clearHighlights();
+    const vb = new Battle(before);
+    this.scene.b = vb;
+    this.hud.b = vb;
+    this.scene.sync();
     this.hud.refresh();
-    this.hud.log(ev);
-    await this.scene.play(ev);
+    await this.scene.play(ev, this.b.s, e => {
+      this.hud.log([e]);
+      if (REFRESH.has(e.t)) this.hud.refresh();
+    });
+    this.scene.b = this.b;
+    this.hud.b = this.b;
+    this.scene.sync();
     this.busy = false;
     this.hud.locked = false;
     this.after();
@@ -57,7 +70,8 @@ export class Controller {
 
   private run(fn: () => BattleEvent[]) {
     if (this.busy || !this.b?.isHeroTurn()) return;
-    void this.play(fn());
+    const before = structuredClone(this.b.s);
+    void this.play(fn(), before);
   }
 
   private after() {

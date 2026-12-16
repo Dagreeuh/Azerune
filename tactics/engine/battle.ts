@@ -388,7 +388,7 @@ export class Battle {
     if (d.cast) {
       const cells = d.area === 'cells' ? this.embraseCells() : areaCells(this.s, d.area, target, u.pos);
       u.cast = { abilityId: d.id, turnsLeft: d.cast, cells, targetId: tu?.id };
-      this.emit({ t: 'castStart', unitId: u.id, abilityId: d.id, cells, turns: d.cast });
+      this.emit({ t: 'castStart', unitId: u.id, abilityId: d.id, cells, turns: d.cast, targetId: tu?.id });
       if (u.team === 'enemy') this.onCastStart(u);
       return;
     }
@@ -474,8 +474,7 @@ export class Battle {
         break;
       case 'transfert':
         this.teleport(u, target);
-        u.moved = true;
-        if (u.resource) { u.resource.cur = 0; this.emit({ t: 'resource', unitId: u.id, cur: 0 }); }
+        u.moved = true; // conserve la Concentration, mais n'en gagne pas ce tour
         break;
       case 'relever': {
         const dn = this.s.units.find(o => o.state === 'downed' && eq(o.pos, target));

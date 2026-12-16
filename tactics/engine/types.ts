@@ -159,7 +159,7 @@ export type BattleEvent =
   | { t: 'statusAdd'; unitId: string; status: StatusId; stacks?: number }
   | { t: 'statusRemove'; unitId: string; status: StatusId }
   | { t: 'combo'; unitId: string; label: string }
-  | { t: 'castStart'; unitId: string; abilityId: string; cells: Pos[]; turns: number }
+  | { t: 'castStart'; unitId: string; abilityId: string; cells: Pos[]; turns: number; targetId?: string }
   | { t: 'castResolve'; unitId: string; abilityId: string; cells: Pos[] }
   | { t: 'castCancel'; unitId: string }
   | { t: 'reaction'; unitId: string; reactionId: string; targetId?: string }

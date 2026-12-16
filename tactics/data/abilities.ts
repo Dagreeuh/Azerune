@@ -37,7 +37,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   onde: { id: 'onde', name: 'Onde glaciale', desc: 'Dégâts et Ralenti aux ennemis adjacents.', tier: 'N', cd: 3, range: 0, target: 'self', area: 'adjacentSelf', icon: 'nova' },
   eclat: { id: 'eclat', name: 'Éclat de glace', desc: 'Dégâts. Consomme Gelé : critique et éclats autour.', tier: 'N', cost: 2, range: 6, target: 'enemy', icon: 'shard' },
   tempete: { id: 'tempete', name: 'Tempête de grêle', desc: 'Incantation 1 tour. Zone 3×3 : dégâts, Ralenti, grêle 2 tours.', tier: 'L', cost: 3, range: 6, target: 'cell', area: 'square3', cast: 1, icon: 'storm' },
-  transfert: { id: 'transfert', name: 'Transfert', desc: 'Téléportation (3 cases). Remet la Concentration à 0.', tier: 'R', cd: 3, range: 3, target: 'emptyCell', los: false, icon: 'blink' },
+  transfert: { id: 'transfert', name: 'Transfert', desc: 'Téléportation (3 cases). Conserve la Concentration (sans en gagner ce tour).', tier: 'R', cd: 3, range: 3, target: 'emptyCell', los: false, icon: 'blink' },
   // — Commun —
   relever: { id: 'relever', name: 'Relever', desc: 'Relève un allié à terre adjacent (30 % PV).', tier: 'N', range: 1, target: 'downedAlly', icon: 'hand' },
 
