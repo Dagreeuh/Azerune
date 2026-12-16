@@ -1,9 +1,13 @@
 import { ABILITIES, REACTIONS, TIME_COST } from '../../data/abilities';
 import { ENCOUNTERS } from '../../data/encounters';
+import { ARMOR_TYPE, PERKS, RARITY, SEC_NAME, SLOTS, SLOT_NAME, avgIlvl, gearTotals } from '../../data/items';
+import { TALENTS, TALENT_BY_ID } from '../../data/talents';
+import { TEMPLATES } from '../../data/units';
 import { STATUS_INFO } from '../../data/statuses';
 import type { Battle } from '../../engine/battle';
 import { DIFFICULTY } from '../../engine/battle';
-import type { BattleEvent, Difficulty, Unit } from '../../engine/types';
+import type { BattleEvent, Difficulty, Item, SecStat, Unit } from '../../engine/types';
+import { HERO_KINDS, type Profile, chooseTalent, discard, equip, equippedItems, isEquipped, resetProfile } from '../profile';
 import { PORTRAITS } from '../sprites';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -39,6 +43,8 @@ export class Hud {
   auto = false;
   speed = 1;
   difficulty: Difficulty = 'normal';
+  profile!: Profile;
+  private champKind = 'guerrier';
   private logLines: string[] = [];
 
   constructor(private act: HudActions) {
@@ -166,6 +172,7 @@ export class Hud {
       <div class="insp-head">${this.portrait(u)}<div><div class="insp-name">${esc(u.name)}</div><div class="insp-sub">${u.team === 'hero' ? 'Héros' : u.boss ? 'Boss' : 'Ennemi'} · ${u.hp}/${u.maxHp} PV</div></div></div>
       <div class="stats"><span data-tip="Puissance">⚔ ${u.power}</span><span data-tip="Armure (réduction des dégâts)">⛨ ${Math.round(u.armor * 100)}%</span><span data-tip="Déplacement">➜ ${this.b.effectiveMove(u)}</span>${u.team === 'hero' ? `<span data-tip="Critique">✦ ${u.crit}</span><span data-tip="Hâte">⌚ ${u.haste}</span><span data-tip="Maîtrise">❖ ${u.mastery}</span>` : ''}</div>
       ${lines.join('')}
+      ${u.team === 'hero' && (u.talents.length || u.perks.length) ? `<div class="insp-tal">${u.talents.map(t => `<span data-tip="${esc(`<b>${TALENT_BY_ID[t].name}</b><br>${TALENT_BY_ID[t].desc}`)}">${esc(TALENT_BY_ID[t].name)}</span>`).join('')}${u.perks.map(p => `<span class="leg" data-tip="${esc(`<b>${PERKS[p].name}</b><br>${PERKS[p].desc}`)}">${esc(PERKS[p].name)}</span>`).join('')}</div>` : ''}
       <div class="chips">${this.statusChips(u)}</div>`;
   }
 
@@ -179,11 +186,11 @@ export class Hud {
       re.innerHTML = '';
     } else {
       ab.innerHTML = u.abilities.map((id, i) => {
-        const d = ABILITIES[id];
+        const d = this.b.ab(u, id);
         const chk = this.b.canUse(u, id);
         const cd = u.cooldowns[id] ?? 0;
         const cost = d.cost ? `<span class="cost">${d.cost}</span>` : id === 'execution' ? '<span class="cost">PC</span>' : '';
-        const tip = `<b>${esc(d.name)}</b> <span class="tier">${TIER[d.tier]}</span><br>${esc(d.desc)}<br><small>Portée ${d.range}${d.cost ? ` · Coût ${d.cost} ${RES[u.resource!.kind].name}` : ''}${d.cd ? ` · Recharge ${d.cd}` : ''}${d.cast ? ` · Incantation ${d.cast} tour` : ''}</small>${chk.ok ? '' : `<br><span class="warn-t">${esc(chk.reason ?? '')}</span>`}`;
+        const tip = `<b>${esc(d.name)}</b> <span class="tier">${TIER[d.tier]}</span><br>${esc(d.desc)}${this.modNotes(u, id)}<br><small>Portée ${d.range}${d.cost ? ` · Coût ${d.cost} ${RES[u.resource!.kind].name}` : ''}${d.cd ? ` · Recharge ${d.cd}` : ''}${d.cast ? ` · Incantation ${d.cast} tour` : ''}</small>${chk.ok ? '' : `<br><span class="warn-t">${esc(chk.reason ?? '')}</span>`}`;
         return `<button class="ability ${this.selected === id ? 'sel' : ''} ${chk.ok && !this.locked ? '' : 'off'}" style="--t:${ABILITY_TINT[u.kind]}" data-ab="${id}" data-tip="${esc(tip)}">
           <span class="key">${i + 1}</span><span class="tierb t${d.tier}">${d.tier}</span>${cost}
           <span class="ab-name">${esc(d.name)}</span>${cd > 0 ? `<span class="cd">${cd}</span>` : ''}</button>`;
@@ -192,7 +199,7 @@ export class Hud {
         const r = REACTIONS[id];
         const cd = u.cooldowns[id] ?? 0;
         const off = cd > 0 || (r.cost && (u.resource?.cur ?? 0) < r.cost) || u.statuses.some(s => s.id === 'gele');
-        return `<button class="reaction ${u.armed === id ? 'armed' : ''} ${off || this.locked ? 'off' : ''}" data-re="${id}" data-tip="${esc(`<b>${r.name}</b><br>${r.desc}<br><small>Se déclenche automatiquement pendant le tour adverse. Une seule réaction par tour.</small>`)}">
+        return `<button class="reaction ${u.armed === id ? 'armed' : ''} ${off || this.locked ? 'off' : ''}" data-re="${id}" data-tip="${esc(`<b>${r.name}</b><br>${r.desc}${this.modNotes(u, id)}<br><small>Se déclenche automatiquement pendant le tour adverse. Une seule réaction par tour.</small>`)}">
           <span class="key">${i === 0 ? 'Q' : 'E'}</span>${esc(r.name)}${cd > 0 ? ` <span class="cd">${cd}</span>` : ''}</button>`;
       }).join('');
     }
@@ -217,6 +224,15 @@ export class Hud {
       else if (c === 'speed') this.act.toggleSpeed();
       else if (c === 'menu') this.act.menu();
     });
+  }
+
+  /** Talents et objets légendaires qui modifient une capacité. */
+  private modNotes(u: Unit, id: string): string {
+    const lines = [
+      ...u.talents.map(t => TALENT_BY_ID[t]).filter(t => t?.ability === id).map(t => `<span class="tip-talent">Talent — ${esc(t.name)} : ${esc(t.desc)}</span>`),
+      ...u.perks.map(p => PERKS[p]).filter(p => p?.ability === id).map(p => `<span class="tip-leg">${esc(p.name)} : ${esc(p.desc)}</span>`),
+    ];
+    return lines.length ? '<br>' + lines.join('<br>') : '';
   }
 
   toast(text: string) {
@@ -266,6 +282,10 @@ export class Hud {
         <button class="diff-btn ${this.difficulty === 'heroique' ? 'on' : ''}" data-diff="heroique" data-tip="Ennemis à pleine puissance. Pour les groupes rodés.">Héroïque</button>
       </div>
       <div class="cards">${Object.values(ENCOUNTERS).map(e => `<button class="card" data-enc="${e.id}"><b>${esc(e.name)}</b><span>${esc(e.subtitle)}</span></button>`).join('')}</div>
+      <button class="champ-link" data-champ="1">
+        <span class="champ-link-title">Champions — talents et équipement</span>
+        <span class="champ-link-heroes">${HERO_KINDS.map(k => `<span><img src="${PORTRAITS[k]}" alt="">niv. ${avgIlvl(equippedItems(this.profile, k))}</span>`).join('')}</span>
+      </button>
       <div class="rules">
         <h3>Comment jouer</h3>
         <ul>
@@ -280,17 +300,109 @@ export class Hud {
       </div></div>`;
     o.querySelectorAll<HTMLElement>('[data-enc]').forEach(el => el.onclick = () => this.act.startEncounter(el.dataset.enc!));
     o.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { this.difficulty = el.dataset.diff as Difficulty; this.showMenu(); });
+    o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions();
   }
 
-  showEnd(outcome: 'victory' | 'defeat') {
+  // ───────────────────────── champions : talents et équipement ─────────────────────────
+  private heroStats(kind: string, items: Item[]) {
+    const t = TEMPLATES[kind];
+    const g = gearTotals(items);
+    return { hp: t.hp + g.hp, power: t.power + g.power, armor: Math.max(t.armor, g.armor), crit: g.crit, haste: g.haste, mastery: g.mastery, versa: g.versa };
+  }
+
+  private itemLines(it: Item): string {
+    const l: string[] = [];
+    if (it.power) l.push(`+${it.power} Puissance`);
+    if (it.hp) l.push(`+${it.hp} PV`);
+    if (it.armor) l.push(`Armure ${ARMOR_TYPE[it.cls].name} (${Math.round(it.armor * 100)} %)`);
+    for (const [k, v] of Object.entries(it.stats)) if (v) l.push(`+${v} ${SEC_NAME[k as SecStat]}`);
+    return l.join(' · ');
+  }
+
+  itemCard(it: Item, extra = ''): string {
+    const r = RARITY[it.rarity];
+    const perk = it.perk ? `<div class="it-perk ${PERKS[it.perk].legendary ? 'leg' : ''}">${esc(PERKS[it.perk].name)} : ${esc(PERKS[it.perk].desc)}</div>` : '';
+    return `<div class="item" style="--r:${r.color}">
+      <div class="it-name">${esc(it.name)}</div>
+      <div class="it-sub">${SLOT_NAME[it.slot]} · niv. ${it.ilvl} · ${r.name}${extra}</div>
+      <div class="it-stats">${this.itemLines(it)}</div>${perk}</div>`;
+  }
+
+  private compare(it: Item): string {
+    const cur = equippedItems(this.profile, it.cls).find(i => i.slot === it.slot);
+    const a = gearTotals(cur ? [cur] : []);
+    const b = gearTotals([it]);
+    const names: Record<string, string> = { power: 'Puissance', hp: 'PV', crit: 'Critique', haste: 'Hâte', mastery: 'Maîtrise', versa: 'Polyvalence' };
+    const diff = Object.keys(names).map(k => [k, b[k as keyof typeof b] - a[k as keyof typeof a]] as const).filter(([, d]) => d !== 0)
+      .map(([k, d]) => `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d} ${names[k]}</span>`);
+    return `<b>Comparé à :</b> ${esc(cur?.name ?? 'rien')}<br>${diff.join(' · ') || 'Identique'}`;
+  }
+
+  showChampions(kind = this.champKind) {
+    this.champKind = kind;
+    const p = this.profile;
+    const o = $('overlay');
+    o.className = 'show';
+    const eq = equippedItems(p, kind);
+    const st = this.heroStats(kind, eq);
+    const stat = (label: string, v: string | number, tip: string) => `<div class="st" data-tip="${esc(tip)}"><span>${label}</span><b>${v}</b></div>`;
+    const bag = p.items.filter(i => i.cls === kind && !isEquipped(p, i)).sort((a, b) => b.ilvl - a.ilvl);
+    const talents = TALENTS[kind].map((rank, ri) => `<div class="tal-rank"><div class="tal-label">Rang ${ri + 1}</div>${rank.map(t => {
+      const on = p.talents[kind][ri] === t.id;
+      return `<button class="tal ${on ? 'on' : ''}" data-tal="${ri}:${t.id}"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small><em>Modifie : ${esc(ABILITIES[t.ability]?.name ?? REACTIONS[t.ability]?.name ?? '')}</em></button>`;
+    }).join('')}</div>`).join('');
+    o.innerHTML = `<div class="menu champ">
+      <h1>Champions</h1>
+      <div class="sub">Talents modifiables à volonté hors combat. Le butin des victoires arrive dans le sac.</div>
+      <div class="champ-tabs">${HERO_KINDS.map(k => `<button class="champ-tab ${k === kind ? 'on' : ''}" data-kind="${k}"><img src="${PORTRAITS[k]}" alt=""><span>${esc(TEMPLATES[k].name)}<small>niv. ${avgIlvl(equippedItems(p, k))}</small></span></button>`).join('')}</div>
+      <div class="champ-body">
+        <div class="champ-col">
+          <h3>Statistiques</h3>
+          <div class="stats-grid">
+            ${stat('PV', st.hp, 'Points de vie (Endurance)')}
+            ${stat('Puissance', st.power, 'Augmente tous vos dégâts, soins et boucliers')}
+            ${stat('Armure', `${Math.round(st.armor * 100)} %`, 'Réduit les dégâts subis')}
+            ${stat('Critique', st.crit, 'Puissance des critiques et petite chance de critique hors conditions')}
+            ${stat('Hâte', st.haste, 'Réduit le coût en temps des actions (rendements décroissants)')}
+            ${stat('Maîtrise', st.mastery, 'Amplifie la mécanique signature de la spé')}
+            ${stat('Polyvalence', st.versa, 'Augmente dégâts et soins, réduit les dégâts subis')}
+          </div>
+          <h3>Équipement</h3>
+          ${SLOTS.map(sl => { const it = eq.find(i => i.slot === sl); return it ? this.itemCard(it) : `<div class="item empty">${SLOT_NAME[sl]} : vide</div>`; }).join('')}
+        </div>
+        <div class="champ-col"><h3>Talents</h3>${talents}</div>
+        <div class="champ-col"><h3>Sac (${bag.length})</h3>
+          <div class="bag">${bag.length ? bag.map(it => `<div class="bag-row" data-tip="${esc(this.compare(it))}">${this.itemCard(it)}<div class="bag-btns"><button class="btn-eq" data-eq="${it.uid}">Équiper</button><button class="btn-x" data-x="${it.uid}" data-tip="Jeter">✕</button></div></div>`).join('') : '<div class="empty-bag">Remportez des combats pour obtenir du butin.</div>'}</div>
+        </div>
+      </div>
+      <div class="cards"><button class="card" data-back="1"><b>Retour</b></button><button class="card small-card" data-reset="1"><span>Réinitialiser le profil</span></button></div>
+    </div>`;
+    o.querySelectorAll<HTMLElement>('[data-kind]').forEach(el => el.onclick = () => this.showChampions(el.dataset.kind!));
+    o.querySelectorAll<HTMLElement>('[data-tal]').forEach(el => el.onclick = () => {
+      const [ri, id] = el.dataset.tal!.split(':');
+      chooseTalent(p, kind, Number(ri), id);
+      this.showChampions(kind);
+    });
+    o.querySelectorAll<HTMLElement>('[data-eq]').forEach(el => el.onclick = () => { equip(p, el.dataset.eq!); $('tooltip').style.display = 'none'; this.showChampions(kind); });
+    o.querySelectorAll<HTMLElement>('[data-x]').forEach(el => el.onclick = () => { discard(p, el.dataset.x!); $('tooltip').style.display = 'none'; this.showChampions(kind); });
+    o.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.showMenu();
+    o.querySelector<HTMLElement>('[data-reset]')!.onclick = () => {
+      if (confirm('Réinitialiser talents, équipement et sac ?')) { this.profile = resetProfile(); this.showChampions(kind); }
+    };
+  }
+
+  showEnd(outcome: 'victory' | 'defeat', loot: Item[] = []) {
     const o = $('overlay');
     o.className = 'show';
     const id = this.b.s.encounterId;
     o.innerHTML = `<div class="menu end ${outcome}">
       <h1>${outcome === 'victory' ? 'Victoire' : 'Défaite'}</h1>
       <div class="sub">${outcome === 'victory' ? `Combat remporté en ${this.b.s.turn} tours` : 'Votre groupe est tombé. Adaptez votre stratégie'} — difficulté ${DIFFICULTY[this.b.s.difficulty].name}.</div>
-      <div class="cards"><button class="card" data-enc="${id}"><b>Rejouer</b></button><button class="card" data-menu="1"><b>Menu</b></button></div></div>`;
+      ${loot.length ? `<h3 class="loot-title">Butin</h3><div class="loot">${loot.map(it => this.itemCard(it, ` · pour ${esc(TEMPLATES[it.cls].name)}`)).join('')}</div>` : ''}
+      <div class="cards"><button class="card" data-enc="${id}"><b>Rejouer</b></button>${loot.length ? '<button class="card" data-champ="1"><b>Champions</b><span>Équiper le butin</span></button>' : ''}<button class="card" data-menu="1"><b>Menu</b></button></div></div>`;
     o.querySelector<HTMLElement>('[data-enc]')!.onclick = () => this.act.startEncounter(id);
+    const ch = o.querySelector<HTMLElement>('[data-champ]');
+    if (ch) ch.onclick = () => this.showChampions(loot[0]?.cls);
     o.querySelector<HTMLElement>('[data-menu]')!.onclick = () => this.act.menu();
   }
 

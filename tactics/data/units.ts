@@ -22,32 +22,33 @@ export interface UnitTemplate {
   initiative: number;   // position de départ sur la frise (plus bas = plus tôt)
 }
 
-// Équipement fixe pour le prototype : les stats ci-dessous l'incluent.
+// Héros : statistiques « à nu » ; l'équipement (data/items.ts) s'y ajoute.
+// Ennemis : statistiques complètes (difficulté Héroïque).
 export const TEMPLATES: Record<string, UnitTemplate> = {
   guerrier: {
     kind: 'guerrier', name: 'Guerrier', team: 'hero', role: 'tank',
-    hp: 460, power: 80, armor: 0.35, move: 3, crit: 10, haste: 0, mastery: 20, versa: 10,
+    hp: 400, power: 60, armor: 0, move: 3,
     resource: { kind: 'rage', start: 0, max: 5 },
     abilities: ['heurt', 'defi', 'brise', 'bond', 'rempart', 'relever'],
     reactions: ['interposition', 'heurtInterruptif'], initiative: 40,
   },
   pretre: {
     kind: 'pretre', name: 'Prêtre', team: 'hero', role: 'healer',
-    hp: 270, power: 85, armor: 0.1, move: 3, crit: 10, haste: 15, mastery: 20, versa: 5,
+    hp: 210, power: 65, armor: 0, move: 3,
     resource: { kind: 'mana', start: 100, max: 100 },
     abilities: ['egide', 'sentence', 'grace', 'fletrissure', 'sanctuaire', 'relever'],
     reactions: ['soinUrgence', 'egideReflexe'], initiative: 55,
   },
   voleur: {
     kind: 'voleur', name: 'Voleur', team: 'hero', role: 'melee',
-    hp: 300, power: 100, armor: 0.15, move: 4, crit: 25, haste: 10, mastery: 15, versa: 5,
+    hp: 240, power: 80, armor: 0, move: 4,
     resource: { kind: 'combo', start: 0, max: 5 },
     abilities: ['frappe', 'entaille', 'execution', 'ruse', 'glissement', 'relever'],
     reactions: ['derobade', 'coupSec'], initiative: 35,
   },
   mage: {
     kind: 'mage', name: 'Mage', team: 'hero', role: 'ranged',
-    hp: 250, power: 105, armor: 0.05, move: 3, crit: 15, haste: 5, mastery: 20, versa: 5,
+    hp: 190, power: 85, armor: 0, move: 3,
     resource: { kind: 'concentration', start: 1, max: 5 },
     abilities: ['trait', 'onde', 'eclat', 'tempete', 'transfert', 'relever'],
     reactions: ['dissipation', 'carapace'], initiative: 50,

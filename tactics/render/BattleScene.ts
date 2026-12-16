@@ -550,10 +550,10 @@ export class BattleScene extends Phaser.Scene {
         const x = v.c.x, y = v.c.y + v.topY;
         const kb = this.tweens.add({ targets: v.spr, x: { from: -4, to: 0 }, duration: 160 / this.spd, ease: 'Bounce.easeOut' });
         void kb;
-        const col = e.kind === 'fire' ? '#ffb347' : e.kind === 'bleed' ? '#ff6b81' : e.kind === 'frost' ? '#bff4ff' : t.team === 'hero' ? '#ff8f8f' : '#ffffff';
+        const col = e.kind === 'fire' ? '#ffb347' : e.kind === 'bleed' ? '#ff6b81' : e.kind === 'frost' ? '#bff4ff' : e.kind === 'holy' ? '#ffe680' : t.team === 'hero' ? '#ff8f8f' : '#ffffff';
         if (e.amount > 0) this.floatText(x + (Math.random() * 16 - 8), y + 6, e.crit ? `${e.amount}!` : `${e.amount}`, e.crit ? '#ffe45c' : col, e.crit ? 28 : 19, 38);
         if (e.absorbed > 0) this.floatText(x + 18, y + 18, `◆${e.absorbed}`, '#ffe680', 14, 22);
-        const tick = e.kind === 'fire' ? 'Brûlure' : e.kind === 'bleed' ? 'Saignement' : e.kind === 'frost' ? 'Grêle' : e.kind === 'sanction' ? 'Sanction' : null;
+        const tick = e.kind === 'fire' ? 'Brûlure' : e.kind === 'bleed' ? 'Saignement' : e.kind === 'frost' ? 'Grêle' : e.kind === 'sanction' ? 'Sanction' : e.kind === 'riposte' ? 'Riposte' : e.kind === 'holy' ? 'Éclat sacré' : null;
         if (tick) { this.floatText(x, y + 30, tick, col, 13, 14, 900); await this.wait(180); }
         this.burst(x, v.c.y - 22, e.crit ? [0xffe45c, 0xffffff] : [0xff5d5d, 0xffffff], e.crit ? 22 : 10, e.crit ? 170 : 110, 'px');
         if (e.crit) { this.cameras.main.shake(120, 0.006); await this.wait(70); }

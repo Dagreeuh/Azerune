@@ -90,6 +90,15 @@
   - Réactions : Dissipation (interruption à distance, CD long) · Carapace de glace.
 
 - ✅ Personnalisation : **talents qui modifient les capacités** (barre de capacités fixe par spé).
+- ✅ Structure : **3 rangs de 2 choix** par spé (rang 1 ressource/rotation, rang 2 utilité, rang 3 capacité majeure transformée) ; modifiables hors combat ; tous ouverts dans le prototype (déblocage par niveau plus tard).
+- ✅ Talents des spés pilotes (A / B) :
+
+  | Spé | Rang 1 | Rang 2 | Rang 3 |
+  |---|---|---|---|
+  | Guerrier | Heurt sonnant (recul +20 sur la frise ; boss : +10 Rupture) / Brise-armure affûté (1 Rage) | Bond salvateur (recharge 2, donne Protégé) / Défi retentissant (provoque aussi à 2 cases) | Rempart partagé (alliés adjacents −25 %) / Rempart vengeur (riposte au contact) |
+  | Prêtre | Égide durable (+1 tour, 1 Mana / 6 dégâts) / Sentence radieuse (2 soins) | Grâce prompte (action Normale) / Flétrissure contagieuse (ennemis adjacents) | Sanctuaire apaisant (soin par tour) / Égide éclatante (50 % de l'absorbé en dégâts autour) |
+  | Voleur | Entaille profonde (2 cumuls) / Opportuniste (flanc : +3 PC) | Pas de l'ombre (Glissement recharge 2) / Ruse aveuglante (+ Affaibli) | Exécution en chaîne (si mort : +2 PC et un déplacement) / Coup de grâce (critique sous 30 % PV) |
+  | Mage | Concentration profonde (max 7) / Esprit vif (Transfert +1 Concentration) | Onde repoussante (repousse d'une case, sauf boss) / Dissipation affûtée (recharge 2) | Tempête instantanée (sans incantation, 4 Concentration) / Éclats givrants (les éclats ralentissent) |
 - ✅ Nommage : noms génériques de fantasy conservés (guerrier, mage, prêtre, voleur, chasseur, paladin, druide, chaman) ; les classes à identité propre à une licence seront **réinventées** (nom et concept).
 - ❓ Liste complète des classes, arbres de talents.
 
@@ -106,6 +115,14 @@
 - ✅ **Niveau d'objet** : mesure unique de puissance ; sert à ramener la puissance des recrues au niveau du contenu.
 - ✅ Raretés : Commun / Inhabituel / Rare (stats) · Épique (stats + parfois un effet tactique) · Légendaire (modifie une capacité).
 - ✅ Prototype : 3 emplacements (arme, armure, bijou).
+- ✅ Prototype : **équipement de départ** (niveau 100, Commun) **+ butin à chaque victoire**, rangé dans un sac et conservé dans le navigateur.
+- 🟡 Modèle des objets (chiffres réglables) :
+  - Budget de stats = niveau d'objet × rareté (Commun ×1 · Inhabituel ×1,08 · Rare ×1,16 · Épique ×1,24 · Légendaire ×1,32).
+  - Arme : Puissance + 2 secondaires · Armure : PV + armure du type de la classe (plaque 35 %, cuir 15 %, tissu 8 %) + 1 secondaire · Bijou : 2 secondaires.
+  - Objets liés à une classe (butin personnel), répartis au hasard entre les 4 héros.
+  - Butin : Avant-poste 1 objet (niv. 103 Normal / 108 Héroïque) ; Gardienne 2 objets (niv. 108 / 115).
+  - Effets épiques (60 % des épiques) : Braise vorace (arme : critiques → Saignement), Cœur de braise (armure : bouclier la 1ʳᵉ fois sous 30 % PV), Sceau de l'élan (bijou : combos +5 Élan).
+  - Légendaires (Gardienne Héroïque seulement : la 1ʳᵉ victoire en garantit un, puis 15 %) : Cor du dernier rempart (Rempart provoque à 2 cases), Psautier de l'aube (Égide protège aussi les alliés adjacents à 50 %), Croc du silence (Exécution à 5 PC réinitialise Glissement), Cœur de l'hiver (Trait de givre rebondit sur un 2ᵉ ennemi).
 
 ## 6. Races
 
@@ -114,7 +131,8 @@
 ## 7. Contenu
 
 - ✅ Fin de jeu : **raids** et **donjons Mythique+** (difficulté croissante, affixes).
-- ✅ **Difficulté au choix** : Normal (ennemis −20 % de PV et de dégâts) / Héroïque (pleine puissance). Base des futurs paliers du Mythique+.
+- ✅ **Difficulté au choix** : Normal (ennemis −20 % de PV et de dégâts par rapport à l'Héroïque) / Héroïque (pleine puissance). Base des futurs paliers du Mythique+.
+- 🟡 Avec les talents, les ennemis ont été renforcés de 14 % en Héroïque (Normal : environ −20 % par rapport à l'Héroïque) pour garder la même difficulté qu'avant.
 - ✅ Mythique+ : le chrono devient une **limite de tours** sur tout le donjon ; une mort coûte des tours.
 - ❓ Campagne / progression avant la fin de jeu.
 
@@ -154,11 +172,12 @@
 4. ✅ Ennemis du prototype (3-4 types + 1 mini-boss)
 5. ✅ Choix technique
 6. ✅ Prototype : jouable (dossier `tactics/`), retours intégrés
+7. 🟡 Talents et équipement : jouables dans le prototype (écran Champions, butin), en attente de retours
 
 ### Périmètre du prototype ✅
 
 - Inclus : un combat normal + le combat de la Gardienne ; les 4 spés avec équipement fixe ; tous les systèmes validés (frise, coût en temps, réactions armées, états, zone de contrôle, Rupture).
-- Exclus : talents, interface d'équipement, multijoueur, progression.
+- Exclus (au départ) : talents, interface d'équipement, multijoueur, progression. Talents et équipement ajoutés à l'étape 7.
 
 ### Prototype — état actuel
 

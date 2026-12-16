@@ -10,7 +10,9 @@ npm install
 npm run dev        # puis ouvrir http://localhost:5173
 ```
 
-Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?combat=gardienne`.
+Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?combat=gardienne` (ajouter `&difficulte=heroique`).
+
+Talents, équipement et sac : bouton **Champions** du menu. Chaque victoire donne du butin ; le profil est conservé dans le navigateur (`localStorage`).
 
 ## Commandes
 
@@ -27,7 +29,7 @@ Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?com
 
 ```bash
 npm test                          # tests du moteur
-npm run sim -- gardienne 50       # simulateur d'équilibrage (50 combats)
+npm run sim -- gardienne 50 heroique a     # simulateur : rencontre, nombre, difficulté, talents (none|a|b|each)
 npm run build                     # build de production dans dist/
 ```
 
@@ -35,7 +37,7 @@ npm run build                     # build de production dans dist/
 
 ```
 engine/   moteur de combat déterministe (TypeScript pur, sans Phaser)
-data/     capacités, unités, états, rencontres (chiffres d'équilibrage)
+data/     capacités, unités, états, rencontres, talents, objets (chiffres d'équilibrage)
 render/   Phaser : grille, sprites générés, animation procédurale, effets, interface HTML
 sim/      pilote automatique et simulateur
 tests/    tests du moteur (Vitest)

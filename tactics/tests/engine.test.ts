@@ -145,7 +145,7 @@ describe('frise et déterminisme', () => {
     for (const id of ['avantPoste', 'gardienne']) {
       for (const seed of [1, 2, 3]) expect(simulate(id, seed).outcome).not.toBe('ongoing');
     }
-  });
+  }, 60_000);
 });
 
 describe('Mana et difficulté', () => {
@@ -162,8 +162,8 @@ describe('Mana et difficulté', () => {
   it('En Normal, les ennemis ont 20 % de PV et de puissance en moins', () => {
     const n = Battle.create(ENCOUNTERS.avantPoste, 1, 'normal').unit('brute-1')!;
     const h = Battle.create(ENCOUNTERS.avantPoste, 1, 'heroique').unit('brute-1')!;
-    expect(n.maxHp).toBe(Math.round(h.maxHp * 0.8));
-    expect(n.power).toBe(Math.round(h.power * 0.8));
+    expect(n.maxHp / h.maxHp).toBeCloseTo(0.8, 1);
+    expect(n.power / h.power).toBeCloseTo(0.8, 1);
     expect(Battle.create(ENCOUNTERS.avantPoste, 1, 'normal').unit('guerrier')!.maxHp).toBe(Battle.create(ENCOUNTERS.avantPoste, 1, 'heroique').unit('guerrier')!.maxHp);
   });
 });

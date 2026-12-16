@@ -1,11 +1,27 @@
 // Joue un combat complet avec le pilote automatique.
 import { ENCOUNTERS } from '../data/encounters';
+import { defaultLoadout } from '../data/items';
+import { TALENTS } from '../data/talents';
 import { Battle } from '../engine/battle';
-import type { Difficulty } from '../engine/types';
+import type { Difficulty, HeroLoadout } from '../engine/types';
 import { playHeroTurn } from './bot';
 
-export function simulate(encounterId: string, seed: number, difficulty: Difficulty = 'heroique') {
-  const b = Battle.create(ENCOUNTERS[encounterId], seed, difficulty);
+/** `talents` : aucun, la colonne A (0) ou B (1) de chaque rang, ou un choix par héros (« abb »). */
+export function loadoutsFor(talents?: 0 | 1 | Record<string, string>): Record<string, HeroLoadout> {
+  const out: Record<string, HeroLoadout> = {};
+  for (const k of Object.keys(TALENTS)) {
+    const lo = defaultLoadout(k);
+    if (talents !== undefined) {
+      const choice = typeof talents === 'number' ? String(talents ? 'b' : 'a').repeat(3) : talents[k] ?? '';
+      lo.talents = TALENTS[k].map((rank, i) => (choice[i] === 'b' ? rank[1] : choice[i] === 'a' ? rank[0] : null)?.id).filter((x): x is string => !!x);
+    }
+    out[k] = lo;
+  }
+  return out;
+}
+
+export function simulate(encounterId: string, seed: number, difficulty: Difficulty = 'heroique', talents?: 0 | 1 | Record<string, string>) {
+  const b = Battle.create(ENCOUNTERS[encounterId], seed, difficulty, loadoutsFor(talents));
   b.start();
   let guard = 0;
   while (b.s.outcome === 'ongoing' && guard++ < 300) playHeroTurn(b);
@@ -17,4 +33,3 @@ export function simulate(encounterId: string, seed: number, difficulty: Difficul
     heroHp: b.s.units.filter(u => u.team === 'hero').map(u => `${u.name} ${u.hp}/${u.maxHp}`),
   };
 }
-

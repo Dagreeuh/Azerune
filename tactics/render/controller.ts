@@ -5,6 +5,7 @@ import { eq, unitAt } from '../engine/grid';
 import type { BattleEvent, BattleState, Pos } from '../engine/types';
 import { playHeroTurn } from '../sim/bot';
 import type { BattleScene } from './BattleScene';
+import { award, loadProfile, loadouts } from './profile';
 import { Hud } from './ui/hud';
 
 const REFRESH = new Set(['turnStart', 'damage', 'heal', 'resource', 'statusAdd', 'statusRemove', 'momentum', 'rupture', 'downed', 'revive', 'death', 'castStart', 'castResolve', 'castCancel', 'summon', 'reaction']);
@@ -31,6 +32,7 @@ export class Controller {
       startEncounter: id => this.start(id),
       menu: () => this.hud.showMenu(),
     });
+    this.hud.profile = loadProfile();
     scene.onHover = p => this.onHover(p);
     scene.onClick = (p, right) => this.onClick(p, right);
     window.addEventListener('keydown', e => this.onKey(e));
@@ -38,7 +40,7 @@ export class Controller {
 
   start(id: string) {
     this.hud.hideOverlay();
-    this.b = Battle.create(ENCOUNTERS[id], (Date.now() % 1_000_000) + 1, this.hud.difficulty);
+    this.b = Battle.create(ENCOUNTERS[id], (Date.now() % 1_000_000) + 1, this.hud.difficulty, loadouts(this.hud.profile));
     this.scene.build(this.b);
     this.hud.setup(this.b);
     this.mode = { kind: 'none' };
@@ -77,7 +79,13 @@ export class Controller {
   private after() {
     this.hud.selected = null;
     this.hud.refresh();
-    if (this.b.s.outcome !== 'ongoing') { this.scene.clearHighlights(); setTimeout(() => this.hud.showEnd(this.b.s.outcome as 'victory' | 'defeat'), 700); return; }
+    if (this.b.s.outcome !== 'ongoing') {
+      this.scene.clearHighlights();
+      const won = this.b.s.outcome === 'victory';
+      const loot = won ? award(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty) : [];
+      setTimeout(() => this.hud.showEnd(won ? 'victory' : 'defeat', loot), 700);
+      return;
+    }
     if (!this.b.isHeroTurn()) return;
     if (this.hud.auto) { setTimeout(() => this.autoHero(), 250 / this.scene.spd); return; }
     const u = this.b.current()!;

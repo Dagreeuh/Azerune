@@ -22,6 +22,8 @@ function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): 
       sc += t.team === u.team ? -real * 2 : real * (real >= t.hp ? 1.6 : 1);
     } else if (e.kind === 'heal') sc += Math.min(e.amount, t.maxHp - t.hp) * 1.1;
     else if (e.kind === 'shield') sc += e.amount * (t.hp < t.maxHp * 0.8 || t.role === 'tank' ? 0.7 : 0.35);
+    else if (e.kind === 'status' && e.label === 'RUPTURE !') sc += t.cast?.abilityId === 'eruption' ? 400 : 60;
+    else if (e.kind === 'status' && e.label?.startsWith('Rupture +')) sc += e.amount * (t.cast?.abilityId === 'eruption' || t.intent?.abilityId === 'eruption' ? 4 : 1);
     else if (e.kind === 'status' && e.label) {
       let v = STATUS_VALUE[e.label] ?? 5;
       if (e.label === 'Rempart' && u.hp > u.maxHp * 0.75) v = 5;

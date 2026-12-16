@@ -17,6 +17,7 @@ export interface Status {
   stacks?: number;
   value?: number;     // bouclier restant, soin différé, dégâts par cumul…
   sourceId?: string;
+  acc?: number;       // bouclier : dégâts absorbés cumulés
 }
 
 export type TargetKind = 'enemy' | 'ally' | 'allyOrSelf' | 'self' | 'cell' | 'emptyCell' | 'downedAlly';
@@ -106,6 +107,33 @@ export interface Unit {
   momentumUsed: boolean;
   sanctioned: boolean;
   turnCount: number;
+  talents: string[];      // talents choisis (héros)
+  perks: string[];        // effets d'objets épiques et légendaires
+}
+
+// ───────────── équipement ─────────────
+export type Slot = 'arme' | 'armure' | 'bijou';
+export type Rarity = 'commun' | 'inhabituel' | 'rare' | 'epique' | 'legendaire';
+export type SecStat = 'crit' | 'haste' | 'mastery' | 'versa';
+
+export interface Item {
+  uid: string;
+  cls: string;            // classe qui peut le porter
+  slot: Slot;
+  name: string;
+  ilvl: number;
+  rarity: Rarity;
+  power?: number;         // Puissance (arme)
+  hp?: number;            // Endurance convertie en PV (armure)
+  armor?: number;         // réduction des dégâts (armure)
+  stats: Partial<Record<SecStat, number>>;
+  perk?: string;          // effet épique ou légendaire
+}
+
+/** Talents et objets portés par un héros au début du combat. */
+export interface HeroLoadout {
+  talents: string[];
+  items: Item[];
 }
 
 export interface Zone {

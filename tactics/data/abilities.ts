@@ -8,6 +8,8 @@ export const K = {
   trait: 0.8, onde: 0.3, eclat: 0.9, eclatEclats: 0.5, tempete: 0.7, greleTick: 0.2,
   coupSec: 0.3, soinUrgence: 1.2, egideReflexe: 0.8, carapace: 0.8,
   reviveHp: 0.3, degatsParMana: 8,
+  // talents
+  sanctuaireSoin: 0.35, bondBouclier: 0.8, riposte: 0.35,
   // ennemis
   coup: 1.0, coupLourd: 1.8, dague: 1.1, bouleDeFeu: 1.4, feuAuSol: 25, soinSombre: 1.2, voile: 0.8, traitCendre: 0.6,
   balayage: 1.6, embrasement: 1.0, frappeBoss: 1.3, eruption: 1.8,
