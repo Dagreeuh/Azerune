@@ -22,7 +22,9 @@
 - 🟡 Taille d'escouade : **4** en donjon et Mythique+, **6** en raid.
 - 🟡 Compositions conseillées selon le mode de jeu (pas imposées).
 - ✅ Le champion principal peut **changer de spé hors combat** (même classe).
-- ❓ Puissance des bots par rapport aux champions de joueurs.
+- ✅ Obtenir un bot : **achat définitif** de la classe (le bot rejoint le roster), puis un **petit tarif à chaque sortie** (entretien).
+- ✅ Puissance des bots : **calée sur le champion principal** (même niveau d'objet, statistiques −10 %), sans équipement à gérer ; un champion d'ami reste plus fort.
+- ✅ Talents des bots : **choisis par le joueur**, comme pour le champion principal.
 
 ## 3. Combat
 
