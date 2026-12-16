@@ -273,7 +273,7 @@
 9. ✅ Nouvelles classes : **Chasseur de Survie** jouable (Fauve, pièges, Traque, talents, choix du groupe) ; **Chaman des Marées** jouable (totems, Flux, talents) ; **Druide du Renouveau** jouable (Régénération, floraison, Sève, Ronces, talents)
 10. ✅ Champion principal et bots : jouable (choix du champion, 3 bots offerts, recrutement, Or, entretien, revente, butin réservé au champion)
 11. ✅ Raid à 6 : **Cœur du Brasier** jouable (groupe de 6 avec renforts, 3 boss, relèvements limités, butin et Or)
-12. Multijoueur asynchrone (champions d'amis recrutés en copie figée)
+12. 🟡 Multijoueur asynchrone : serveur, comptes, amis, fiches, classement et recrutement de champions d'amis jouables ; en attente du déploiement sur la VM et de retours
 
 ### Périmètre du prototype ✅
 
@@ -293,5 +293,26 @@
 
 - ✅ **TypeScript + Phaser** (navigateur d'abord, empaquetage PC plus tard via Tauri/Electron).
 - ✅ Moteur de combat **déterministe** (hasard à graine), séparé du rendu : rejouabilité, tests d'équilibrage automatisés, vérification éventuelle par serveur.
-- 🟡 Backend léger pour partager les champions (le risque de triche entre amis est faible).
-- ❓ Hébergement, backend, plateforme de distribution (pourboire).
+- ✅ Serveur multijoueur dans **`tactics/server/`** : Node 22 + Fastify + PostgreSQL ; le risque de triche entre amis est faible, le serveur garde la sauvegarde sans la vérifier.
+- ✅ Hébergement : une **VM du travail** exposée sur Internet (accord du service informatique, VM isolée), sous-domaine de l'entreprise, HTTPS automatique par **Caddy**, **Docker Compose**, sauvegarde quotidienne de la base. Procédure : [`DEPLOIEMENT.md`](DEPLOIEMENT.md).
+- ❓ Plateforme de distribution (pourboire).
+
+## 11. Multijoueur asynchrone
+
+- ✅ **Compte** : pseudo de 3 à 16 caractères et mot de passe de 8 caractères ou plus (haché), session de 30 jours. Le profil est sauvegardé sur le serveur à chaque changement ; on reprend sa partie depuis un autre PC ; le jeu reste jouable hors ligne et se resynchronise au retour ; à la création du compte, le profil local devient celui du compte.
+- ✅ **Amis** : demande par pseudo, acceptée par l'autre joueur ; pas d'annuaire public.
+- ✅ **Fiche d'un ami** : champion, spé, talents, équipement (légendaires compris), niveau d'objet, meilleur Mythique+, boss du raid vaincus, nombre de recrutements.
+- ✅ **Recrutement** :
+  - copie figée au moment du recrutement, avec un bouton « Mettre à jour la copie » ;
+  - niveau d'objet plafonné au vôtre +5 ; classes en double permises ;
+  - **2 amis au plus par sortie** (donjon et raid) ;
+  - coût identique à un bot (5 Or par combat, 15 par clé, 5 par boss de raid) ;
+  - **l'ami gagne +5 Or par sortie**, crédités à sa prochaine connexion.
+- ✅ **Classement** (vous et vos amis), colonnes triables : niveau d'objet moyen, meilleur Mythique+ dans les temps, boss du raid vaincus, nombre de recrutements ; clic sur un nom pour ouvrir sa fiche.
+- ✅ **Progression** : un point par jour (niveau d'objet, meilleur Mythique+, raid) ; courbe du niveau d'objet sur la fiche, comparée à la vôtre.
+- 🟡 Règles précisées à l'implémentation (à valider) :
+  - Un champion d'ami se bat à **pleine puissance avec son propre équipement** (plafonné), sans le −10 % des bots ; il n'est jamais compté comme renfort en raid.
+  - Une « sortie » payée à l'ami : un combat simple, une clé Mythique+ (terminée ou abandonnée, une seule fois par clé), ou une tentative de boss de raid.
+  - À la **connexion** sur un navigateur, la sauvegarde du compte remplace celle du navigateur (gardée en copie locale) ; ensuite, la sauvegarde la plus récente gagne.
+  - Retirer un ami oublie aussi sa copie recrutée.
+  - La progression retient 120 jours ; le jour suit le fuseau de Paris.

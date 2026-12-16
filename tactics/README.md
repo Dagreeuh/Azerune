@@ -20,6 +20,8 @@ Mythique+ : carte **Bastion des Cendres** du menu (3 salles à la suite, limite 
 
 Raid à 6 : carte **Cœur du Brasier** du menu (le Geôlier écarlate, la Forgeronne, l'Avatar du Brasier à la suite). Le groupe compte le champion, ses bots et, tant qu'on a moins de 5 bots, des **renforts temporaires** gratuits à −20 %. Un échec fait recommencer le boss en cours ; 3 relèvements par boss pour tout le groupe.
 
+En ligne (si le jeu est servi avec son serveur) : compte, **amis**, fiche et courbe de progression de chacun, **classement**, et recrutement de **champions d'amis** (copie figée, 2 par sortie au plus, niveau d'objet plafonné au vôtre +5). Serveur dans `server/`, déploiement décrit dans [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md). Sans serveur, ces options sont masquées.
+
 Talents, équipement, sac et revente : bouton **Champions** du menu. Chaque victoire donne de l'Or (moins l'entretien des bots) et du butin réservé au champion ; le profil est conservé dans le navigateur (`localStorage`).
 
 ## Commandes
@@ -51,6 +53,8 @@ data/     capacités, unités, états, rencontres, talents, objets (chiffres d'�
 render/   Phaser : grille, sprites générés, animation procédurale, effets, interface HTML
 sim/      pilote automatique et simulateur
 tests/    tests du moteur (Vitest)
+server/   serveur multijoueur (Fastify + PostgreSQL) et ses tests
+deploy/   Docker Compose, Caddy (HTTPS), sauvegardes
 ```
 
 Le moteur reçoit une commande et renvoie une liste d'événements ; le rendu ne fait que les mettre en scène.

@@ -7,7 +7,8 @@ import { eq, unitAt } from '../engine/grid';
 import type { BattleEvent, BattleState, Pos } from '../engine/types';
 import { playHeroTurn } from '../sim/bot';
 import type { BattleScene } from './BattleScene';
-import { PARTY_SIZE, abandonKey, award, awardRaid, completeKey, loadProfile, loadouts, raidGroup, raidLoadouts, settleCombat, settleRaidBoss } from './profile';
+import { Online } from './online';
+import { PARTY_SIZE, abandonKey, award, awardRaid, completeKey, friendIds, loadProfile, loadouts, raidGroup, raidLoadouts, setOnSave, settleCombat, settleRaidBoss } from './profile';
 import { RAID_SIZE } from '../data/raid';
 import { Hud } from './ui/hud';
 
@@ -22,6 +23,7 @@ export class Controller {
   mode: Mode = { kind: 'none' };
   busy = false;
   private hover: Pos | null = null;
+  readonly online = new Online();
 
   constructor(private scene: BattleScene) {
     this.hud = new Hud({
@@ -36,15 +38,26 @@ export class Controller {
       menu: () => this.hud.showMenu(),
       startKey: () => this.startKey(),
       startRoom: () => this.startRoom(),
-      abandonKey: () => { abandonKey(this.hud.profile); this.hud.run = null; this.hud.refresh(); this.hud.showMenu(); },
+      abandonKey: () => { this.reportOuting(this.hud.profile.party); abandonKey(this.hud.profile); this.hud.run = null; this.hud.refresh(); this.hud.showMenu(); },
       startRaid: () => this.startRaid(),
       startRaidBoss: () => this.startRaidBoss(),
       leaveRaid: () => { const r = this.hud.raid; this.hud.raid = null; if (r && r.boss > 0) this.hud.showRaidEnd(r, false); else this.hud.showMenu(); },
     });
     this.hud.profile = loadProfile();
+    this.hud.online = this.online;
+    setOnSave(p => this.online.schedule(p));
+    void this.online.init(this.hud.profile).then(p => {
+      this.hud.profile = p;
+      if (!this.b) this.hud.showMenu();
+    });
     scene.onHover = p => this.onHover(p);
     scene.onClick = (p, right) => this.onClick(p, right);
     window.addEventListener('keydown', e => this.onKey(e));
+  }
+
+  /** Fin d'une sortie avec des champions d'amis : ils reçoivent leur Or. */
+  private reportOuting(group: string[]) {
+    void this.online.outing(friendIds(this.hud.profile, group));
   }
 
   private seed() { return (Date.now() % 1_000_000) + 1; }
@@ -90,6 +103,7 @@ export class Controller {
     const r = this.hud.raid!;
     const p = this.hud.profile;
     r.downs += this.b.s.downs;
+    this.reportOuting(raidGroup(p));
     const gold = settleRaidBoss(p, r.boss, won);
     r.gains += gold.gains;
     r.upkeep += gold.upkeep;
@@ -156,6 +170,7 @@ export class Controller {
       if (this.hud.raid) { this.afterRaidBoss(won); return; }
       const loot = won ? award(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty) : [];
       const gold = settleCombat(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty, won);
+      this.reportOuting(this.hud.profile.party);
       setTimeout(() => this.hud.showEnd(won ? 'victory' : 'defeat', loot, gold), 700);
       return;
     }
@@ -175,6 +190,7 @@ export class Controller {
     if (!won) { r.wipes++; r.turns += DUNGEON.wipePenalty; show = () => this.hud.showWipe(); }
     else if (r.room < DUNGEON.rooms.length - 1) { r.room++; show = () => this.hud.showRoomClear(); }
     else {
+      this.reportOuting(this.hud.profile.party);
       const res = completeKey(this.hud.profile, r.turns, DUNGEON.limit);
       this.hud.run = null;
       show = () => this.hud.showKeyEnd(r, res);

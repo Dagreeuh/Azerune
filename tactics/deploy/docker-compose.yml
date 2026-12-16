@@ -1,0 +1,63 @@
+# Prototype tactique en ligne : jeu + API + base, sur une seule machine.
+# Lancement : cp .env.example .env (puis le remplir) && docker compose up -d --build
+name: tactics
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tactics
+      POSTGRES_USER: tactics
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?à définir dans .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tactics -d tactics"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: ../server
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://tactics:${DB_PASSWORD}@db:5432/tactics
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TZ: ${TZ:-Europe/Paris}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?à définir dans .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+  # sauvegarde quotidienne de la base, 14 jours conservés
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U tactics tactics | gzip > /backups/tactics-$$(date +%F).sql.gz; find /backups -name '*.sql.gz' -mtime +14 -delete; sleep 86400; done"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db:
+  caddy_data:
+  caddy_config:

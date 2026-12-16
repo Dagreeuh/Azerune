@@ -32,14 +32,17 @@ const HUNT_RANGE: Record<string, number> = { tirVise: 2, harpon: 2, taillade: 1,
 /** Soins du Druide : jamais sur un compagnon ni un totem. */
 const DRUID_HEALS = ['bourgeon', 'seveVive', 'eclosion'];
 
-/** Place les héros du groupe sur les cases de départ de la rencontre (par classe, sinon par rôle). */
-export function heroPlacement(enc: EncounterDef, party: string[]): [string, Pos][] {
+/**
+ * Place les héros du groupe sur les cases de départ de la rencontre (par classe, sinon par rôle).
+ * Un membre du groupe est une classe (« mage ») ou un champion d'ami (« ami-12 ») dont `kindOf` donne la classe.
+ */
+export function heroPlacement(enc: EncounterDef, party: string[], kindOf: (key: string) => string = k => k): [string, Pos][] {
   const slots = { ...enc.heroes };
   const out: [string, Pos][] = [];
   const rest: string[] = [];
-  for (const k of party) if (slots[k]) { out.push([k, slots[k]]); delete slots[k]; } else rest.push(k);
+  for (const k of party) if (slots[kindOf(k)]) { out.push([k, slots[kindOf(k)]]); delete slots[kindOf(k)]; } else rest.push(k);
   for (const k of rest) {
-    const pref = ROLE_SLOT[TEMPLATES[k].role];
+    const pref = ROLE_SLOT[TEMPLATES[kindOf(k)].role];
     const key = pref && slots[pref] ? pref : Object.keys(slots)[0];
     if (!key) continue;
     out.push([k, slots[key]]);
@@ -85,7 +88,11 @@ export class Battle {
       outcome: 'ongoing', turn: 0, seq: 0, difficulty: mythic ? 'normal' : difficulty, mythic, downs: 0, revivesLeft: enc.revives,
     };
     const b = new Battle(s);
-    for (const [kind, pos] of heroPlacement(enc, party)) b.spawn(kind, pos, kind, undefined, loadouts[kind] ?? defaultLoadout(kind));
+    const kindOf = (key: string) => loadouts[key]?.kind ?? key;
+    for (const [key, pos] of heroPlacement(enc, party, kindOf)) {
+      const u = b.spawn(kindOf(key), pos, key, undefined, loadouts[key] ?? defaultLoadout(key));
+      if (loadouts[key]?.name) u.name = loadouts[key].name!;
+    }
     const counts: Record<string, number> = {};
     for (const e of enc.enemies) {
       counts[e.kind] = (counts[e.kind] ?? 0) + 1;

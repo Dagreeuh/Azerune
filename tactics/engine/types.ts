@@ -142,6 +142,9 @@ export interface HeroLoadout {
   items: Item[];
   /** Bot : multiplicateur de toutes les statistiques (PV, Puissance, secondaires). */
   scale?: number;
+  /** Champion d'ami : sa classe (la clé du groupe est alors « ami-<id> ») et son nom affiché. */
+  kind?: string;
+  name?: string;
 }
 
 export interface Zone {

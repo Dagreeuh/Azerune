@@ -9,13 +9,14 @@ import { STATUS_INFO } from '../../data/statuses';
 import type { Battle } from '../../engine/battle';
 import { DIFFICULTY } from '../../engine/battle';
 import type { BattleEvent, Difficulty, Item, SecStat, Unit } from '../../engine/types';
-import { HERO_KINDS, PARTY_SIZE, buyBot, isRenfort, maxRenforts, raidGroup, toggleRaid, type RaidRun, canBuyBot, chooseMain, heroItems, sell, sellPrice, toggleParty, type GoldResult, type KeyResult, type KeyRun, type Profile, chooseTalent, equip, equippedItems, isEquipped, resetProfile } from '../profile';
+import { HERO_KINDS, MAX_FRIENDS, PARTY_SIZE, buyBot, dropFriend, friendCap, friendIds, friendKey, isRenfort, recruitFriend, maxRenforts, raidGroup, toggleRaid, type RaidRun, canBuyBot, chooseMain, heroItems, sell, sellPrice, toggleParty, type GoldResult, type KeyResult, type KeyRun, type Profile, chooseTalent, equip, equippedItems, isEquipped, resetProfile } from '../profile';
 import { BOT_PRICE, BOT_UPKEEP } from '../../data/economy';
 import { MODE_NAME, Meter, type MeterMode, sourceName } from '../meter';
 import { PORTRAITS } from '../sprites';
+import { ApiError, type HistoryPoint, type LeaderRow, type Online, type PlayerSheet } from '../online';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 const RES: Record<string, { name: string; color: string; pips: boolean }> = {
   rage: { name: 'Rage', color: '#e5484d', pips: true },
@@ -67,6 +68,7 @@ export class Hud {
   /** Clé Mythique+ en cours, ou null. */
   run: KeyRun | null = null;
   raid: RaidRun | null = null;
+  online: Online | null = null;
   /** Écran où revient le bouton Retour des Champions. */
   private champBack = () => this.showMenu();
   private meterMode: MeterMode = 'degats';
@@ -256,7 +258,7 @@ export class Hud {
       return `<div class="hero-card ${cur?.id === u.id ? 'active' : ''} ${u.state} ${u.pet ? 'pet' : ''}">
         ${this.portrait(u)}
         <div class="hero-info">
-          <div class="hero-name">${esc(u.name)} <small>${SPEC[u.kind] ?? ''}${!u.pet && this.profile?.main && u.kind !== this.profile.main ? ' · bot' : ''}</small> ${state}</div>
+          <div class="hero-name">${esc(u.name)} <small>${SPEC[u.kind] ?? ''}${this.heroTag(u)}</small> ${state}</div>
           <div class="bar hp"><div style="width:${(100 * u.hp) / u.maxHp}%"></div>${sh ? `<div class="shield" style="width:${Math.min(100, (100 * sh) / u.maxHp)}%"></div>` : ''}<span>${u.hp}/${u.maxHp}${sh ? ` ◆${sh}` : ''}</span></div>
           ${this.resourceHtml(u)}
           <div class="chips">${this.statusChips(u)}</div>
@@ -403,6 +405,7 @@ export class Hud {
     const ready = this.profile.party.length === PARTY_SIZE;
     o.innerHTML = `<div class="menu">
       <h1>Prototype tactique</h1><div class="sub">Culte du feu — trois combats et un donjon Mythique+ · ${goldTxt(this.profile.gold)}</div>
+      ${this.accountBar()}
       <div class="diff">Difficulté :
         <button class="diff-btn ${this.difficulty === 'normal' ? 'on' : ''}" data-diff="normal" data-tip="Ennemis −10 % de PV et de dégâts. Pour découvrir le jeu.">Normal</button>
         <button class="diff-btn ${this.difficulty === 'heroique' ? 'on' : ''}" data-diff="heroique" data-tip="Ennemis +14 % de PV et de dégâts. Pour les groupes rodés.">Héroïque</button>
@@ -413,7 +416,7 @@ export class Hud {
         const tip = main ? `<b>${TEMPLATES[k].name}</b> — votre champion<br>Toujours dans le groupe.`
           : `<b>${TEMPLATES[k].name}</b> — bot<br>Entretien : ${BOT_UPKEEP.combat} Or par combat, ${BOT_UPKEEP.key} par clé.<br>${on ? 'Clic : retirer du groupe' : 'Clic : ajouter au groupe'}`;
         return `<button class="pp ${on ? 'on' : ''} ${main ? 'main' : ''}" data-party="${k}" data-tip="${esc(tip)}"><img src="${PORTRAITS[k]}" alt="">${esc(TEMPLATES[k].name)}<small>${main ? 'Champion' : 'Bot'}</small></button>`;
-      }).join('')}<button class="pp recruit" data-recruit="1" data-tip="Acheter un bot d’une autre classe (${BOT_PRICE} Or)">＋ Recruter</button>${ready ? '' : '<em>Il faut 4 héros : recrutez un bot.</em>'}</div>
+      }).join('')}${this.friendChips(this.profile.party, 'party')}<button class="pp recruit" data-recruit="1" data-tip="Acheter un bot d’une autre classe (${BOT_PRICE} Or)">＋ Recruter</button>${ready ? '' : '<em>Il faut 4 héros : recrutez un bot.</em>'}</div>
       <div class="cards ${ready ? '' : 'locked'}">${Object.values(ENCOUNTERS).map(e => `<button class="card" data-enc="${e.id}"><b>${esc(e.name)}</b><span>${esc(e.subtitle)}</span></button>`).join('')}</div>
       <div class="key-card ${ready ? '' : 'locked'}">
         <div class="key-card-head"><b>Mythique+ — ${esc(DUNGEON.name)} <span class="key-lvl">+${k.level}</span></b>
@@ -448,6 +451,7 @@ export class Hud {
     o.querySelector<HTMLElement>('[data-key]')!.onclick = () => ready && this.act.startKey();
     o.querySelectorAll<HTMLElement>('[data-raidpick]').forEach(el => el.onclick = () => { toggleRaid(this.profile, el.dataset.raidpick!); $('tooltip').style.display = 'none'; this.showMenu(); });
     o.querySelector<HTMLElement>('[data-raid]')!.onclick = () => raidGroup(this.profile).length === RAID_SIZE && this.act.startRaid();
+    this.bindAccount(o);
   }
 
   /** Carte du raid : groupe de 6 (champion, bots, renforts −20 %), récompenses. */
@@ -456,7 +460,8 @@ export class Hud {
     const g = raidGroup(p);
     const ready = g.length === RAID_SIZE;
     const renforts = g.filter(k => isRenfort(p, k)).length;
-    const chips = [p.main!, ...p.bots, ...HERO_KINDS.filter(k => isRenfort(p, k))].map(k => {
+    const chips = [p.main!, ...p.bots, ...HERO_KINDS.filter(k => isRenfort(p, k)), ...Object.keys(p.friendCopies)].map(k => {
+      if (p.friendCopies[k]) return this.friendChips(g, 'raidpick', [k]);
       const on = g.includes(k);
       const main = k === p.main;
       const ren = isRenfort(p, k);
@@ -488,6 +493,7 @@ export class Hud {
       <div class="sub">${change
         ? 'Le nouveau champion repart avec l’équipement de départ : les objets de l’ancienne et de la nouvelle classe sont perdus. L’Or, les bots et le record Mythique+ sont conservés. Si la classe choisie était un bot, votre ancien champion prend sa place.'
         : 'Choisissez la classe que vous ferez progresser : le butin lui est réservé. Les autres places du groupe sont tenues par des bots.'}</div>
+      ${change ? '' : this.accountBar()}
       <div class="class-grid">${HERO_KINDS.map(k => `<button class="class-pick ${k === p.main ? 'on' : ''}" data-main="${k}" ${k === p.main ? 'disabled' : ''}>
         <img src="${PORTRAITS[k]}" alt=""><b>${esc(TEMPLATES[k].name)}</b><span>${SPEC[k]} · ${roleName(k)}</span>
         ${p.bots.includes(k) ? '<small>Bot de votre roster</small>' : k === p.main ? '<small>Champion actuel</small>' : ''}</button>`).join('')}</div>
@@ -501,6 +507,7 @@ export class Hud {
       this.showMenu();
     });
     o.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => this.showChampions(p.main!));
+    this.bindAccount(o);
   }
 
   /** Recrutement : bots offerts au départ, puis achat avec l'Or. */
@@ -791,6 +798,239 @@ export class Hud {
     const ch = o.querySelector<HTMLElement>('[data-champ]');
     if (ch) ch.onclick = () => this.showChampions(loot[0]?.cls);
     o.querySelector<HTMLElement>('[data-menu]')!.onclick = () => this.act.menu();
+  }
+
+  // ───────────────────────── en ligne : compte, amis, fiches, classement ─────────────────────────
+  /** Étiquette d'un héros dans le panneau : bot, ami ou renfort. */
+  private heroTag(u: Unit): string {
+    const p = this.profile;
+    if (u.pet || !p?.main || u.team !== 'hero' || u.id === p.main) return '';
+    if (p.friendCopies[u.id]) return ' · ami';
+    return this.raid && isRenfort(p, u.id) ? ' · renfort' : ' · bot';
+  }
+
+  /** Puces des champions d'amis recrutés (groupe de donjon ou de raid). */
+  private friendChips(group: string[], attr: 'party' | 'raidpick', keys = Object.keys(this.profile.friendCopies)): string {
+    const p = this.profile;
+    const used = friendIds(p, group).length;
+    return keys.map(k => {
+      const c = p.friendCopies[k];
+      const on = group.includes(k);
+      const size = attr === 'party' ? PARTY_SIZE : RAID_SIZE;
+      const full = !on && (used >= MAX_FRIENDS || group.length >= size);
+      const ilvl = avgIlvl(c.items);
+      const cap = friendCap(p);
+      const tip = `<b>${esc(c.pseudo)}</b> — ${TEMPLATES[c.cls].name}, champion d'ami<br>Copie figée du ${new Date(c.copiedAt).toLocaleDateString('fr-FR')} · niv. ${ilvl}${ilvl > cap ? ` (plafonné à ${cap})` : ''}<br>Entretien comme un bot ; ${esc(c.pseudo)} reçoit 5 Or par sortie.<br>${full ? (used >= MAX_FRIENDS ? `${MAX_FRIENDS} amis au plus par sortie` : 'Groupe complet') : on ? 'Clic : retirer du groupe' : 'Clic : ajouter au groupe'}`;
+      return `<button class="pp friend ${on ? 'on' : ''} ${full ? 'off' : ''}" data-${attr}="${k}" data-tip="${esc(tip)}"><img src="${PORTRAITS[c.cls]}" alt="">${esc(c.pseudo)}<small>Ami · ${esc(TEMPLATES[c.cls].name)}</small></button>`;
+    }).join('');
+  }
+
+  private accountBar(): string {
+    const on = this.online;
+    if (!on?.available) return '';
+    const note = on.notice ? `<div class="notice">${esc(on.notice)}</div>` : '';
+    on.notice = null;
+    if (!on.session) return `<div class="account"><button class="acc-btn" data-login="1">Se connecter / créer un compte</button><span>pour retrouver vos amis, leur fiche et le classement</span></div>${note}`;
+    return `<div class="account"><span>Connecté : <b>${esc(on.session.pseudo)}</b></span>
+      <button class="acc-btn" data-friends="1">Amis</button><button class="acc-btn" data-board="1">Classement</button><button class="acc-btn" data-me="1">Ma fiche</button><button class="acc-btn ghost" data-logout="1">Déconnexion</button></div>${note}`;
+  }
+
+  private bindAccount(o: HTMLElement) {
+    o.querySelector<HTMLElement>('[data-login]')?.addEventListener('click', () => this.showLogin());
+    o.querySelector<HTMLElement>('[data-friends]')?.addEventListener('click', () => void this.showFriends());
+    o.querySelector<HTMLElement>('[data-board]')?.addEventListener('click', () => void this.showLeaderboard());
+    o.querySelector<HTMLElement>('[data-me]')?.addEventListener('click', () => void this.showPlayer(this.online!.session!.id));
+    o.querySelector<HTMLElement>('[data-logout]')?.addEventListener('click', () => void this.online!.logout().then(() => this.showMenu()));
+  }
+
+  private onlineScreen(title: string, body: string) {
+    const o = $('overlay');
+    o.className = 'show';
+    o.innerHTML = `<div class="menu online"><h1>${title}</h1>${body}<div class="cards"><button class="card" data-back="1"><b>Retour</b></button></div></div>`;
+    o.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.showMenu();
+    return o;
+  }
+
+  private failed(e: unknown, retry: () => void) {
+    const msg = e instanceof ApiError ? e.message : 'Erreur inattendue';
+    const o = this.onlineScreen('Hors ligne', `<div class="sub">${esc(msg)}.</div><div class="cards"><button class="card" data-retry="1"><b>Réessayer</b></button></div>`);
+    o.querySelector<HTMLElement>('[data-retry]')!.onclick = retry;
+  }
+
+  showLogin(error = '') {
+    const o = this.onlineScreen('Compte', `
+      <div class="sub">Un compte garde votre profil sur le serveur (jouable depuis un autre PC) et vous relie à vos amis.<br>
+      En créant un compte, le profil de ce navigateur devient celui du compte.</div>
+      <form class="login" autocomplete="on">
+        <label>Pseudo <input name="pseudo" maxlength="16" autocomplete="username" required></label>
+        <label>Mot de passe <input name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></label>
+        <div class="login-err">${esc(error)}</div>
+        <div class="login-btns"><button type="submit" class="key-go" data-mode="login">Se connecter</button><button type="submit" class="key-go" data-mode="register">Créer le compte</button></div>
+      </form>`);
+    const form = o.querySelector<HTMLFormElement>('form')!;
+    let mode = 'login';
+    form.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode!; });
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const pseudo = (form.elements.namedItem('pseudo') as HTMLInputElement).value.trim();
+      const password = (form.elements.namedItem('password') as HTMLInputElement).value;
+      try {
+        this.profile = mode === 'register' ? await this.online!.register(pseudo, password, this.profile) : await this.online!.login(pseudo, password, this.profile);
+        this.showMenu();
+      } catch (err) {
+        this.showLogin(err instanceof ApiError ? err.message : 'Erreur inattendue');
+      }
+    };
+    (form.elements.namedItem('pseudo') as HTMLInputElement).focus();
+  }
+
+  async showFriends(msg = '') {
+    const on = this.online!;
+    let data;
+    try { data = await on.friends(); } catch (e) { this.failed(e, () => void this.showFriends()); return; }
+    const p = this.profile;
+    const row = (f: { id: number; pseudo: string; cls: string | null; ilvl: number | null }) => {
+      const copy = p.friendCopies[friendKey(f.id)];
+      return `<div class="friend-row">
+        ${f.cls ? `<img src="${PORTRAITS[f.cls]}" alt="">` : '<span class="no-champ">?</span>'}
+        <div class="fr-name"><b>${esc(f.pseudo)}</b><span>${f.cls ? `${TEMPLATES[f.cls].name} · niv. ${f.ilvl ?? '?'}` : 'Pas encore de champion'}${copy ? ` · recruté le ${new Date(copy.copiedAt).toLocaleDateString('fr-FR')}` : ''}</span></div>
+        <button class="acc-btn" data-sheet="${f.id}">Fiche</button>
+        <button class="acc-btn ghost" data-unfriend="${f.id}" data-who="${esc(f.pseudo)}">Retirer</button></div>`;
+    };
+    const o = this.onlineScreen('Amis', `
+      <form class="add-friend"><input name="pseudo" maxlength="16" placeholder="Pseudo de votre ami" required><button class="key-go" type="submit">Inviter</button></form>
+      ${msg ? `<div class="notice">${esc(msg)}</div>` : ''}
+      ${data.incoming.length ? `<h3>Invitations reçues</h3>${data.incoming.map(f => `<div class="friend-row"><div class="fr-name"><b>${esc(f.pseudo)}</b><span>vous invite</span></div><button class="acc-btn" data-accept="${f.id}">Accepter</button><button class="acc-btn ghost" data-unfriend="${f.id}">Refuser</button></div>`).join('')}` : ''}
+      <h3>Vos amis (${data.friends.length})</h3>
+      ${data.friends.length ? data.friends.map(row).join('') : '<div class="empty-bag">Invitez un ami par son pseudo. Il apparaîtra ici quand il aura accepté.</div>'}
+      ${data.outgoing.length ? `<h3>Invitations envoyées</h3>${data.outgoing.map(f => `<div class="friend-row"><div class="fr-name"><b>${esc(f.pseudo)}</b><span>en attente</span></div><button class="acc-btn ghost" data-unfriend="${f.id}">Annuler</button></div>`).join('')}` : ''}`);
+    const form = o.querySelector<HTMLFormElement>('.add-friend')!;
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const pseudo = (form.elements.namedItem('pseudo') as HTMLInputElement).value.trim();
+      try {
+        const r = await on.addFriend(pseudo);
+        void this.showFriends(r.status === 'amis' ? `${r.pseudo} et vous êtes maintenant amis.` : `Invitation envoyée à ${r.pseudo}.`);
+      } catch (err) { void this.showFriends(err instanceof ApiError ? err.message : 'Erreur inattendue'); }
+    };
+    o.querySelectorAll<HTMLElement>('[data-accept]').forEach(el => el.onclick = () => void on.accept(Number(el.dataset.accept)).then(() => this.showFriends(), () => this.showFriends('Erreur')));
+    o.querySelectorAll<HTMLElement>('[data-sheet]').forEach(el => el.onclick = () => void this.showPlayer(Number(el.dataset.sheet)));
+    o.querySelectorAll<HTMLElement>('[data-unfriend]').forEach(el => el.onclick = () => {
+      if (el.dataset.who && !confirm(`Retirer ${el.dataset.who} de vos amis ? Sa copie recrutée sera oubliée.`)) return;
+      const id = Number(el.dataset.unfriend);
+      void on.remove(id).then(() => { dropFriend(p, id); void this.showFriends(); }, () => this.showFriends('Erreur'));
+    });
+  }
+
+  /** Fiche d'un joueur (soi ou un ami) : champion, statistiques, courbe de progression, recrutement. */
+  async showPlayer(id: number) {
+    const on = this.online!;
+    let s: PlayerSheet, mine: PlayerSheet | null = null;
+    try {
+      s = await on.player(id);
+      if (id !== on.session!.id) mine = await on.player(on.session!.id);
+    } catch (e) { this.failed(e, () => void this.showPlayer(id)); return; }
+    const p = this.profile;
+    const self = id === on.session!.id;
+    const c = s.champion;
+    const copy = p.friendCopies[friendKey(id)];
+    const cap = friendCap(p);
+    const ilvl = c ? avgIlvl(c.items) : 0;
+    const talents = c ? c.talents.map(t => TALENT_BY_ID[t]).filter(Boolean).map(t => `<span class="tal-chip" data-tip="${esc(t.desc)}">${esc(t.name)}</span>`).join('') : '';
+    const stats = s.stats ?? { ilvl: 0, bestKey: 0, raid: 0 };
+    const recruit = self || !c ? '' : `<div class="recruit-box">
+        ${copy ? `Copie recrutée le ${new Date(copy.copiedAt).toLocaleDateString('fr-FR')} (niv. ${avgIlvl(copy.items)}).` : 'Recrutez une copie figée de ce champion : vous la contrôlez en combat.'}
+        ${ilvl > cap ? `<br>Chez vous, son équipement sera plafonné au niveau ${cap} (le vôtre +5).` : ''}
+        <div class="login-btns"><button class="key-go" data-recruit="1">${copy ? 'Mettre à jour la copie' : 'Recruter'}</button>${copy ? '<button class="acc-btn ghost" data-drop="1">Oublier la copie</button>' : ''}</div></div>`;
+    const o = this.onlineScreen(esc(s.pseudo), `
+      <div class="sheet">
+        <div class="sheet-col">
+          ${c ? `<div class="sheet-head"><img src="${PORTRAITS[c.cls]}" alt=""><div><b>${esc(TEMPLATES[c.cls].name)}</b> ${esc(SPEC[c.cls] ?? '')}<br><span>niv. d'objet ${ilvl}</span></div></div>` : '<div class="empty-bag">Pas encore de champion publié.</div>'}
+          <div class="sheet-stats"><span>Meilleur Mythique+ <b>${stats.bestKey ? `+${stats.bestKey}` : '—'}</b></span><span>Boss du raid <b>${stats.raid} / ${RAID.bosses.length}</b></span><span>Recruté <b>${s.recruited} fois</b></span></div>
+          ${talents ? `<h3>Talents</h3><div class="tal-chips">${talents}</div>` : ''}
+          ${recruit}
+        </div>
+        <div class="sheet-col">
+          <h3>Progression du niveau d'objet</h3>
+          ${this.ilvlChart(s.pseudo, s.history, mine ? on.session!.pseudo : null, mine?.history ?? [])}
+        </div>
+        ${c ? `<div class="sheet-col wide"><h3>Équipement</h3><div class="loot">${c.items.map(it => this.itemCard(it)).join('')}</div></div>` : ''}
+      </div>`);
+    o.querySelector<HTMLElement>('[data-recruit]')?.addEventListener('click', () => {
+      recruitFriend(p, { userId: id, pseudo: s.pseudo, cls: c!.cls, talents: c!.talents, items: c!.items });
+      this.toast(copy ? 'Copie mise à jour' : `${s.pseudo} rejoint vos champions disponibles`);
+      void this.showPlayer(id);
+    });
+    o.querySelector<HTMLElement>('[data-drop]')?.addEventListener('click', () => { dropFriend(p, id); void this.showPlayer(id); });
+    this.bindChart(o);
+  }
+
+  /** Courbe SVG du niveau d'objet par jour (le joueur, et soi en comparaison), avec survol et tableau. */
+  private ilvlChart(name: string, pts: HistoryPoint[], meName: string | null, mePts: HistoryPoint[]): string {
+    if (!pts.length) return '<div class="empty-bag">Pas encore de progression enregistrée.</div>';
+    const W = 420, H = 150, L = 34, R = 64, T = 10, B = 22;
+    const days = [...new Set([...pts, ...mePts].map(p => p.day))].sort();
+    const all = [...pts, ...mePts].map(p => p.ilvl);
+    const lo = Math.floor((Math.min(...all) - 2) / 5) * 5, hi = Math.ceil((Math.max(...all) + 2) / 5) * 5;
+    const x = (d: string) => L + (days.length === 1 ? (W - L - R) / 2 : (days.indexOf(d) * (W - L - R)) / (days.length - 1));
+    const y = (v: number) => T + ((hi - v) * (H - T - B)) / Math.max(1, hi - lo);
+    const series = [{ name, pts, col: '#e76624' }, ...(meName ? [{ name: `${meName} (vous)`, pts: mePts, col: '#338ced' }] : [])].filter(s => s.pts.length);
+    const grid = [lo, Math.round((lo + hi) / 2), hi].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="ch-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="ch-axis" text-anchor="end">${v}</text>`).join('');
+    const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    // étiquettes de fin écartées quand les deux courbes finissent au même niveau
+    const ends = series.map(s => { const l = s.pts[s.pts.length - 1]; return { s, x: x(l.day), y: y(l.ilvl), ly: y(l.ilvl) + 4 }; });
+    [...ends].sort((a, b) => a.ly - b.ly).forEach((e, i, arr) => { if (i && e.ly - arr[i - 1].ly < 12) e.ly = arr[i - 1].ly + 12; });
+    const lines = ends.map(({ s, x: ex, y: ey, ly }) => {
+      const path = s.pts.map(p => `${x(p.day).toFixed(1)},${y(p.ilvl).toFixed(1)}`).join(' ');
+      return `<polyline points="${path}" fill="none" stroke="${s.col}" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="${ex}" cy="${ey}" r="4" fill="${s.col}" stroke="#1d1526" stroke-width="2"/>
+        <text x="${ex + 8}" y="${ly}" class="ch-label">${esc(s.name.split(' ')[0])}</text>`;
+    }).join('');
+    const data = esc(JSON.stringify({ days, L, R, W, series: series.map(s => ({ name: s.name, col: s.col, v: Object.fromEntries(s.pts.map(p => [p.day, p.ilvl])) })) }));
+    const legend = series.length > 1 ? `<div class="ch-legend">${series.map(s => `<span><i style="background:${s.col}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
+    const table = `<details class="ch-table"><summary>Voir les valeurs</summary><table><tr><th>Jour</th>${series.map(s => `<th>${esc(s.name)}</th>`).join('')}</tr>${days.map(d => `<tr><td>${fmtDay(d)}</td>${series.map(s => `<td>${s.pts.find(p => p.day === d)?.ilvl ?? '—'}</td>`).join('')}</tr>`).join('')}</table></details>`;
+    return `${legend}<div class="chart" data-chart="${data}">
+      <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Niveau d'objet par jour">${grid}
+        <text x="${L}" y="${H - 6}" class="ch-axis">${fmtDay(days[0])}</text><text x="${W - R}" y="${H - 6}" class="ch-axis" text-anchor="end">${fmtDay(days[days.length - 1])}</text>
+        ${lines}<line class="ch-cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/></svg>
+      <div class="ch-tip" style="display:none"></div></div>${table}`;
+  }
+
+  /** Survol de la courbe : ligne verticale et valeurs du jour le plus proche. */
+  private bindChart(o: HTMLElement) {
+    const el = o.querySelector<HTMLElement>('.chart');
+    if (!el) return;
+    const d = JSON.parse(el.dataset.chart!) as { days: string[]; L: number; R: number; W: number; series: { name: string; col: string; v: Record<string, number> }[] };
+    const svg = el.querySelector('svg')!, cross = el.querySelector<SVGLineElement>('.ch-cross')!, tip = el.querySelector<HTMLElement>('.ch-tip')!;
+    svg.addEventListener('mousemove', e => {
+      const r = svg.getBoundingClientRect();
+      const px = ((e.clientX - r.left) / r.width) * d.W;
+      const n = d.days.length;
+      const i = n === 1 ? 0 : Math.max(0, Math.min(n - 1, Math.round(((px - d.L) / (d.W - d.L - d.R)) * (n - 1))));
+      const day = d.days[i];
+      const cx = n === 1 ? d.L + (d.W - d.L - d.R) / 2 : d.L + (i * (d.W - d.L - d.R)) / (n - 1);
+      cross.setAttribute('x1', String(cx)); cross.setAttribute('x2', String(cx)); cross.style.display = '';
+      tip.innerHTML = `<b>${new Date(`${day}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}</b>${d.series.map(s => `<div><i style="background:${s.col}"></i>${esc(s.name)} : ${s.v[day] ?? '—'}</div>`).join('')}`;
+      tip.style.display = 'block';
+      tip.style.left = `${Math.min(r.width - 150, (cx / d.W) * r.width + 10)}px`;
+    });
+    svg.addEventListener('mouseleave', () => { cross.style.display = 'none'; tip.style.display = 'none'; });
+  }
+
+  /** Classement : soi et ses amis, colonnes triables. */
+  async showLeaderboard(sort: keyof LeaderRow = 'ilvl') {
+    let rows: LeaderRow[];
+    try { rows = (await this.online!.leaderboard()).rows; } catch (e) { this.failed(e, () => void this.showLeaderboard(sort)); return; }
+    const cols: [keyof LeaderRow, string][] = [['ilvl', 'Niv. d\u2019objet'], ['bestKey', 'Mythique+'], ['raid', 'Boss du raid'], ['recruited', 'Recruté']];
+    rows.sort((a, b) => (b[sort] as number) - (a[sort] as number) || a.pseudo.localeCompare(b.pseudo));
+    const me = this.online!.session!.id;
+    const o = this.onlineScreen('Classement', `
+      <div class="sub">Vous et vos amis. Clic sur une colonne pour trier, sur un nom pour sa fiche.</div>
+      <table class="board"><tr><th>#</th><th>Joueur</th>${cols.map(([k, n]) => `<th class="sortable ${k === sort ? 'on' : ''}" data-sort="${k}">${n}${k === sort ? ' ▼' : ''}</th>`).join('')}</tr>
+      ${rows.map((r, i) => `<tr class="${r.id === me ? 'me' : ''}"><td>${i + 1}</td><td><button class="link" data-sheet="${r.id}">${r.cls ? `<img src="${PORTRAITS[r.cls]}" alt="">` : ''}${esc(r.pseudo)}</button></td>
+        <td>${r.ilvl || '—'}</td><td>${r.bestKey ? `+${r.bestKey}` : '—'}</td><td>${r.raid} / ${RAID.bosses.length}</td><td>${r.recruited}</td></tr>`).join('')}</table>`);
+    o.querySelectorAll<HTMLElement>('[data-sort]').forEach(el => el.onclick = () => void this.showLeaderboard(el.dataset.sort as keyof LeaderRow));
+    o.querySelectorAll<HTMLElement>('[data-sheet]').forEach(el => el.onclick = () => void this.showPlayer(Number(el.dataset.sheet)));
   }
 
   hideOverlay() { $('overlay').className = ''; $('overlay').innerHTML = ''; }

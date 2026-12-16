@@ -1,0 +1,120 @@
+# Déploiement du serveur multijoueur
+
+Le jeu et son API tournent sur une seule VM avec Docker Compose :
+
+| Service | Rôle |
+|---|---|
+| `web` | Caddy : sert le jeu, obtient et renouvelle le certificat HTTPS, relaie `/api/*` vers `api` |
+| `api` | serveur Node (Fastify) : comptes, sauvegardes, amis, classement |
+| `db` | PostgreSQL 17 (volume Docker `db`) |
+| `backup` | `pg_dump` quotidien compressé dans `deploy/backups/`, 14 jours gardés |
+
+Seul Caddy est exposé (ports 80 et 443). La base et l'API ne sont joignables que par le réseau interne de Compose.
+
+## 1. Prérequis
+
+- Une VM Linux (2 vCPU, 2 Go de RAM et 10 Go de disque suffisent largement pour un groupe d'amis).
+- Docker Engine et le plugin Compose (`docker compose version`).
+- Un **sous-domaine** (ex. `jeu.exemple.fr`) dont l'enregistrement DNS `A` (et `AAAA` en IPv6) pointe vers l'**IP publique** de la VM.
+- Les ports **80 et 443** ouverts depuis Internet vers la VM : 80 sert à obtenir le certificat Let's Encrypt et à rediriger vers HTTPS.
+- **Au travail** : demandez l'accord du service informatique avant d'exposer la VM. Le mieux est de la placer dans une **DMZ isolée du réseau interne**, sans accès au reste du SI. Le serveur n'a besoin d'aucun accès sortant, sauf vers Let's Encrypt et Docker Hub pour l'installation et les mises à jour.
+
+## 2. Installation
+
+```bash
+git clone <dépôt> azerune
+cd azerune/tactics/deploy
+cp .env.example .env
+nano .env
+docker compose up -d --build
+```
+
+Dans `.env` :
+
+- `DOMAIN` : le sous-domaine ;
+- `DB_PASSWORD` : une longue chaîne aléatoire, par exemple obtenue avec `openssl rand -base64 32`.
+
+Ce fichier n'est pas versionné ; ne le partagez pas.
+
+Le premier démarrage construit les images, crée les tables, puis Caddy obtient le certificat (quelques secondes).
+
+Vérifications :
+
+```bash
+docker compose ps
+curl https://jeu.exemple.fr/api/health
+docker compose logs -f api
+```
+
+`docker compose ps` doit montrer les 4 services démarrés et `db` en état « healthy ». La commande `curl` doit répondre `{"ok":true}`.
+
+Ouvrez ensuite `https://jeu.exemple.fr` : l'écran du jeu propose « Se connecter / créer un compte ».
+
+## 3. Comptes et amis
+
+- Chaque joueur crée son compte dans le jeu (pseudo de 3 à 16 caractères, mot de passe de 8 caractères ou plus). Pas d'adresse e-mail, pas de mot de passe oublié : en cas d'oubli, voyez la section 6.
+- À la création du compte, le profil du navigateur devient celui du compte. À la connexion sur un autre PC, c'est la sauvegarde du compte qui est chargée (celle du navigateur est gardée en copie locale).
+- Les amis s'ajoutent par pseudo, depuis l'écran **Amis** ; il n'y a pas d'annuaire public.
+
+## 4. Sauvegardes
+
+Chaque jour, le service `backup` écrit `deploy/backups/tactics-AAAA-MM-JJ.sql.gz` et efface les fichiers de plus de 14 jours. Copiez ce dossier ailleurs de temps en temps (autre machine, stockage du travail).
+
+Restauration, en remplaçant le nom du fichier par celui voulu :
+
+```bash
+cd azerune/tactics/deploy
+docker compose stop api
+docker compose exec -T db psql -U tactics -d postgres -c "DROP DATABASE tactics" -c "CREATE DATABASE tactics"
+gunzip -c backups/tactics-2026-12-16.sql.gz | docker compose exec -T db psql -q -U tactics tactics
+docker compose start api
+```
+
+## 5. Mises à jour
+
+```bash
+cd azerune
+git pull
+cd tactics/deploy
+docker compose up -d --build
+```
+
+Les tables sont mises à jour automatiquement au démarrage de l'API. Les joueurs n'ont qu'à recharger la page.
+
+## 6. Administration courante
+
+Réinitialiser le mot de passe d'un joueur : supprimez son compte, puis il en recrée un. Sa sauvegarde reste dans son navigateur et devient celle du nouveau compte. Les amitiés sont à refaire.
+
+```bash
+docker compose exec db psql -U tactics tactics -c "DELETE FROM users WHERE pseudo_lc = lower('Pseudo')"
+```
+
+Autres commandes :
+
+- Voir les comptes : `docker compose exec db psql -U tactics tactics -c "SELECT id, pseudo, created_at FROM users"`
+- Arrêter le service : `docker compose down` (les données restent dans le volume `db`).
+- Tout effacer, **données comprises** : `docker compose down -v`.
+
+## 7. Sécurité
+
+- Mots de passe hachés avec scrypt ; session dans un cookie `HttpOnly`, `Secure`, `SameSite=Strict` (30 jours).
+- 10 échecs de connexion en 10 minutes depuis une même IP bloquent temporairement les essais.
+- En-têtes HTTPS stricts (HSTS, `nosniff`, `no-referrer`, interdiction de l'affichage dans un cadre).
+- Corps de requête limité à 1 Mo.
+- Fuseau horaire des « jours » de progression : variable `TZ` (par défaut `Europe/Paris`), modifiable dans `.env`.
+
+## 8. Développement local (sans Docker)
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=dev -p 5432:5432 postgres:17-alpine
+cd tactics/server
+npm install
+DATABASE_URL=postgres://postgres:dev@localhost:5432/postgres COOKIE_SECURE=false npm run dev
+cd ..
+npm run dev
+```
+
+Lancez le serveur, puis le jeu dans un autre terminal. Vite relaie `/api` vers `localhost:3000`.
+
+- Tests du serveur : `cd tactics/server && npm test` (Postgres en mémoire, aucune installation requise).
+- Sans serveur joignable (fichier statique, page hébergée ailleurs), le jeu passe en mode hors ligne et masque les options en ligne.

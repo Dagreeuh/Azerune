@@ -1,8 +1,8 @@
 // Profil du joueur (champion principal, bots, Or, talents, équipement, sac), conservé dans le navigateur.
 import { MIN_KEY, keyDelta, rollAffixes } from '../data/dungeon';
 import { BOT_PRICE, BOT_SCALE, BOT_UPKEEP, FREE_BOTS, GOLD_WIN, SELL_PRICE, keyGold, settle } from '../data/economy';
-import { PERKS, STARTER, botItems, gearBudget, rollLoot, rollMythicLoot, rollRaidLoot } from '../data/items';
-import { RAID_REWARDS, RAID_SIZE, RENFORT_SCALE } from '../data/raid';
+import { PERKS, STARTER, avgIlvl, botItems, gearBudget, rollLoot, rollMythicLoot, rollRaidLoot } from '../data/items';
+import { RAID_BOSSES, RAID_REWARDS, RAID_SIZE, RENFORT_SCALE } from '../data/raid';
 import { TALENTS, defaultTalents } from '../data/talents';
 import type { Difficulty, HeroLoadout, Item, Slot } from '../engine/types';
 
@@ -28,7 +28,23 @@ export interface Profile {
   freeBots: number;
   /** Groupe de raid (6) : le champion, des bots et des renforts. */
   raidParty: string[];
+  /** Boss du raid déjà vaincus (identifiants). */
+  raidDefeated: string[];
+  /** Copies figées des champions d'amis recrutés, par clé « ami-<id> ». */
+  friendCopies: Record<string, FriendCopy>;
+  /** Heure de la dernière sauvegarde (ms), pour la synchronisation avec le serveur. */
+  savedAt: number;
 }
+
+/** Champion d'un ami tel qu'il était au moment du recrutement. */
+export interface FriendCopy { userId: number; pseudo: string; cls: string; talents: string[]; items: Item[]; copiedAt: number }
+
+/** Amis au plus par sortie. */
+export const MAX_FRIENDS = 2;
+/** Plafond de niveau d'objet d'un champion d'ami : celui du champion +5. */
+export const FRIEND_ILVL_MARGIN = 5;
+export const friendKey = (userId: number) => `ami-${userId}`;
+export const isFriendKey = (k: string) => k.startsWith('ami-');
 
 export const PARTY_SIZE = 4;
 
@@ -41,6 +57,7 @@ function fresh(): Profile {
   return {
     talents: Object.fromEntries(HERO_KINDS.map(k => [k, defaultTalents(k)])), equipped: {}, items: [], heroicBossWins: 0,
     key: newKey(MIN_KEY, 0, 0), party: [], main: null, gold: 0, bots: [], freeBots: FREE_BOTS, raidParty: [],
+    raidDefeated: [], friendCopies: {}, savedAt: 0,
   };
 }
 
@@ -51,11 +68,14 @@ export function loadProfile(): Profile {
       const p = JSON.parse(raw) as Profile;
       if (p.items && p.equipped && p.talents) {
         p.key ??= newKey(MIN_KEY, 0, 0);
-        p.party = (p.party ?? []).filter(k => HERO_KINDS.includes(k));
+        p.friendCopies ??= {};
+        p.raidDefeated ??= [];
+        p.savedAt ??= 0;
+        p.party = (p.party ?? []).filter(k => HERO_KINDS.includes(k) || !!p.friendCopies[k]);
         // sauvegarde d'avant le champion principal : il reste à le choisir
         if (p.main === undefined) { p.main = null; p.gold = 0; p.bots = []; p.freeBots = FREE_BOTS; }
         p.bots = p.bots.filter(k => HERO_KINDS.includes(k));
-        p.raidParty = (p.raidParty ?? []).filter(k => HERO_KINDS.includes(k));
+        p.raidParty = (p.raidParty ?? []).filter(k => HERO_KINDS.includes(k) || !!p.friendCopies[k]);
         // talents d'une ancienne version : on remet le premier choix du rang
         for (const k of HERO_KINDS) p.talents[k] = TALENTS[k].map((rank, i) => (rank.some(t => t.id === p.talents[k]?.[i]) ? p.talents[k][i] : rank[0].id));
         return p;
@@ -65,7 +85,13 @@ export function loadProfile(): Profile {
   return fresh();
 }
 
-export function saveProfile(p: Profile) {
+/** Appelé après chaque sauvegarde (synchronisation en ligne). */
+let onSave: ((p: Profile) => void) | null = null;
+export const setOnSave = (fn: ((p: Profile) => void) | null) => { onSave = fn; };
+
+export function saveProfile(p: Profile, touch = true) {
+  if (touch) p.savedAt = Date.now();
+  onSave?.(p);
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* stockage indisponible */ }
 }
 
@@ -87,12 +113,32 @@ export const botBudget = (p: Profile) => gearBudget(p.main ? equippedItems(p, p.
 export const heroItems = (p: Profile, kind: string): Item[] => (kind === p.main ? equippedItems(p, kind) : botItems(kind, botBudget(p)));
 
 export function loadouts(p: Profile): Record<string, HeroLoadout> {
-  return Object.fromEntries(HERO_KINDS.map(k => [k, k === p.main
+  const lo: Record<string, HeroLoadout> = Object.fromEntries(HERO_KINDS.map(k => [k, k === p.main
     ? { talents: [...p.talents[k]], items: equippedItems(p, k) }
     : { talents: [...p.talents[k]], items: heroItems(p, k), scale: BOT_SCALE }]));
+  for (const [key, c] of Object.entries(p.friendCopies)) {
+    lo[key] = { kind: c.cls, name: c.pseudo, talents: [...c.talents], items: c.items.map(it => capItem(it, friendCap(p))) };
+  }
+  return lo;
 }
 
-/** Bots du groupe (entretien). */
+/** Classe d'un membre du groupe (champion d'ami compris). */
+export const kindOf = (p: Profile, key: string) => p.friendCopies[key]?.cls ?? key;
+/** Niveau d'objet maximal d'un champion d'ami recruté. */
+export const friendCap = (p: Profile) => (p.main ? avgIlvl(equippedItems(p, p.main)) : 100) + FRIEND_ILVL_MARGIN;
+
+/** Objet ramené au plafond : niveau et statistiques réduits en proportion (le type d'armure ne change pas). */
+export function capItem(it: Item, cap: number): Item {
+  if (it.ilvl <= cap) return it;
+  const f = cap / it.ilvl;
+  const r = (v: number | undefined) => (v === undefined ? undefined : Math.round(v * f));
+  return { ...it, ilvl: cap, power: r(it.power), hp: r(it.hp), stats: Object.fromEntries(Object.entries(it.stats).map(([k, v]) => [k, r(v)])) };
+}
+
+/** Identifiants des amis emmenés dans un groupe. */
+export const friendIds = (p: Profile, group: string[]) => group.filter(k => p.friendCopies[k]).map(k => p.friendCopies[k].userId);
+
+/** Bots et champions d'amis du groupe (entretien). */
 export const partyBots = (p: Profile) => p.party.filter(k => k !== p.main).length;
 
 /**
@@ -140,12 +186,33 @@ export function buyBot(p: Profile, kind: string): boolean {
   return true;
 }
 
-/** Ajoute ou retire un bot du groupe (le champion y reste toujours). */
+/** Ajoute ou retire un bot ou un champion d'ami du groupe (le champion y reste toujours ; 2 amis au plus). */
 export function toggleParty(p: Profile, kind: string) {
   if (kind === p.main) return;
   if (p.party.includes(kind)) p.party = p.party.filter(k => k !== kind);
-  else if (p.bots.includes(kind) && p.party.length < PARTY_SIZE) p.party.push(kind);
+  else if (p.party.length < PARTY_SIZE && (p.bots.includes(kind) || (p.friendCopies[kind] && friendIds(p, p.party).length < MAX_FRIENDS))) p.party.push(kind);
   saveProfile(p);
+}
+
+/** Recrute (ou met à jour) la copie figée du champion d'un ami. */
+export function recruitFriend(p: Profile, c: Omit<FriendCopy, 'copiedAt'>) {
+  p.friendCopies[friendKey(c.userId)] = { ...c, items: c.items.map(i => ({ ...i })), talents: [...c.talents], copiedAt: Date.now() };
+  saveProfile(p);
+}
+
+/** Oublie la copie d'un ami (elle quitte aussi les groupes). */
+export function dropFriend(p: Profile, userId: number) {
+  const key = friendKey(userId);
+  delete p.friendCopies[key];
+  p.party = p.party.filter(k => k !== key);
+  p.raidParty = p.raidParty.filter(k => k !== key);
+  saveProfile(p);
+}
+
+/** Ce que le serveur publie : le champion tel qu'il est équipé, et les statistiques du classement. */
+export function publication(p: Profile) {
+  const champion = p.main ? { cls: p.main, talents: [...p.talents[p.main]], items: equippedItems(p, p.main) } : null;
+  return { champion, stats: { ilvl: champion ? avgIlvl(champion.items) : 0, bestKey: p.key.best, raid: p.raidDefeated.length } };
 }
 
 export function chooseTalent(p: Profile, kind: string, rank: number, id: string) {
@@ -241,7 +308,7 @@ export function abandonKey(p: Profile): GoldResult {
 /** Renforts temporaires possibles : tant que le joueur a moins de 5 bots. */
 export const maxRenforts = (p: Profile) => Math.max(0, RAID_SIZE - 1 - p.bots.length);
 /** Héros du raid qui n'est ni le champion ni un bot possédé. */
-export const isRenfort = (p: Profile, k: string) => k !== p.main && !p.bots.includes(k);
+export const isRenfort = (p: Profile, k: string) => k !== p.main && !p.bots.includes(k) && !p.friendCopies[k];
 
 /** Groupe de raid valide : champion en premier, bots possédés, renforts dans la limite ; proposé d'office au premier passage. */
 export function raidGroup(p: Profile): string[] {
@@ -249,8 +316,9 @@ export function raidGroup(p: Profile): string[] {
   const out = [p.main];
   let renforts = 0;
   for (const k of p.raidParty) {
-    if (out.length >= RAID_SIZE || out.includes(k) || !HERO_KINDS.includes(k)) continue;
+    if (out.length >= RAID_SIZE || out.includes(k) || !(HERO_KINDS.includes(k) || p.friendCopies[k])) continue;
     if (isRenfort(p, k)) { if (renforts >= maxRenforts(p)) continue; renforts++; }
+    if (p.friendCopies[k] && friendIds(p, out).length >= MAX_FRIENDS) continue;
     out.push(k);
   }
   if (p.raidParty.length) return out;
@@ -268,6 +336,7 @@ export function toggleRaid(p: Profile, kind: string) {
   else {
     const renforts = g.filter(k => isRenfort(p, k)).length;
     if (g.length >= RAID_SIZE || (isRenfort(p, kind) && renforts >= maxRenforts(p))) return;
+    if (p.friendCopies[kind] && friendIds(p, g).length >= MAX_FRIENDS) return;
     p.raidParty = [...g, kind];
   }
   saveProfile(p);
@@ -281,7 +350,7 @@ export function raidLoadouts(p: Profile): Record<string, HeroLoadout> {
 }
 
 /** Bots possédés dans le groupe de raid (entretien ; les renforts sont gratuits). */
-export const raidBots = (p: Profile) => raidGroup(p).filter(k => k !== p.main && p.bots.includes(k)).length;
+export const raidBots = (p: Profile) => raidGroup(p).filter(k => k !== p.main && !isRenfort(p, k)).length;
 
 /** Fin d'un combat de raid : Or du boss (victoire) moins l'entretien des bots, à chaque tentative. */
 export function settleRaidBoss(p: Profile, index: number, won: boolean): GoldResult {
@@ -293,6 +362,8 @@ export function settleRaidBoss(p: Profile, index: number, won: boolean): GoldRes
 /** Butin d'un boss du raid vaincu (objets de la classe du champion). */
 export function awardRaid(p: Profile, index: number): Item[] {
   const loot = rollRaidLoot(index, lootCtx(p, false));
+  const id = RAID_BOSSES[index].id;
+  if (!p.raidDefeated.includes(id)) p.raidDefeated.push(id);
   stash(p, loot);
   return loot;
 }
