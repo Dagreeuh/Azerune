@@ -25,6 +25,11 @@
 - ✅ Obtenir un bot : **achat définitif** de la classe (le bot rejoint le roster), puis un **petit tarif à chaque sortie** (entretien).
 - ✅ Puissance des bots : **calée sur le champion principal** (même niveau d'objet, statistiques −10 %), sans équipement à gérer ; un champion d'ami reste plus fort.
 - ✅ Talents des bots : **choisis par le joueur**, comme pour le champion principal.
+- ✅ Monnaie : **Or**. Gains : combat Normal 30, Héroïque 50, Gardienne 80 (Normal) / 120 (Héroïque), clé Mythique+ 20 × niveau (+50 % dans les temps), revente d'un objet 5 à 40 selon la rareté.
+- ✅ Prix : bot **300 Or** ; entretien **5 Or par bot et par combat**, **15 par bot et par clé**.
+- ✅ Butin : **uniquement pour la classe du champion principal** ; les objets inutiles se **revendent** contre de l'Or.
+- ✅ Changer de champion principal : **gratuit**, l'équipement repart du niveau de départ ; l'Or, les bots et le record Mythique+ sont conservés.
+- ✅ Sauvegarde existante : on choisit son champion (il garde son équipement), les autres classes du groupe deviennent des bots offerts.
 
 ## 3. Combat
 
