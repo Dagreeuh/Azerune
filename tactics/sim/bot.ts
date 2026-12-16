@@ -14,6 +14,10 @@ const STATUS_VALUE: Record<string, number> = {
 
 const HUNT_RANGE: Record<string, number> = { tirVise: 2, harpon: 2, taillade: 1, assautSauvage: 1 };
 
+/** Grosses incantations de boss : seule la Rupture les annule. */
+const BIG_CAST = ['eruption', 'effondrement'];
+const bigCast = (t: Unit) => BIG_CAST.includes(t.cast?.abilityId ?? '') || BIG_CAST.includes(t.intent?.abilityId ?? '');
+
 function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): number {
   let sc = 0;
   for (const e of entries) {
@@ -21,11 +25,11 @@ function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): 
     if (!t) continue;
     if (e.kind === 'damage') {
       const real = Math.min(e.amount, t.hp + 1);
-      sc += t.team === u.team ? -real * 2 : real * (real >= t.hp ? 1.6 : 1);
+      sc += t.team === u.team ? -real * 2 : real * (real >= t.hp ? 1.6 : 1) * (t.kind === 'soufflet' ? 1.8 : 1);
     } else if (e.kind === 'heal') sc += Math.min(e.amount, t.maxHp - t.hp) * 1.1;
     else if (e.kind === 'shield') sc += e.amount * (t.hp < t.maxHp * 0.8 || t.role === 'tank' ? 0.7 : 0.35);
-    else if (e.kind === 'status' && e.label === 'RUPTURE !') sc += t.cast?.abilityId === 'eruption' ? 400 : 60;
-    else if (e.kind === 'status' && e.label?.startsWith('Rupture +')) sc += e.amount * (t.cast?.abilityId === 'eruption' || t.intent?.abilityId === 'eruption' ? 4 : 1);
+    else if (e.kind === 'status' && e.label === 'RUPTURE !') sc += BIG_CAST.includes(t.cast?.abilityId ?? '') ? 400 : 60;
+    else if (e.kind === 'status' && e.label?.startsWith('Rupture +')) sc += e.amount * (bigCast(t) ? 4 : 1);
     else if (e.kind === 'status' && e.label) {
       let v = STATUS_VALUE[e.label] ?? 5;
       if (e.label === 'Rempart' && u.hp > u.maxHp * 0.75) v = 5;
@@ -100,7 +104,7 @@ function roncesScore(b: Battle, u: Unit, p: Pos): number {
     const inside = cells.some(c => eq(c, e.pos));
     const near = cells.some(c => dist(c, e.pos) <= 2);
     // sur le boss : +20 de Rupture à chaque début de tour dans les Ronces (vital contre l'Éruption)
-    const erupt = e.cast?.abilityId === 'eruption' || e.intent?.abilityId === 'eruption';
+    const erupt = bigCast(e);
     if (inside) sc += e.boss ? (erupt ? 140 : 45) : 30;
     else if (near && e.intent && ABILITIES[e.intent.abilityId].melee) sc += 15;
   }
@@ -120,10 +124,17 @@ function trapScore(b: Battle, p: Pos): number {
   return best;
 }
 
-function danger(b: Battle, p: Pos): number {
+function danger(b: Battle, p: Pos, u: Unit): number {
   let d = 0;
-  for (const e of b.alive('enemy')) if (e.cast?.cells.some(c => eq(c, p))) d += 60;
+  for (const e of b.alive('enemy')) if (e.cast && e.cast.abilityId !== 'chaineBrulante' && e.cast.cells.some(c => eq(c, p))) d += 60;
   if (b.zonesAt(p, 'fire').length) d += 30;
+  const others = b.heroes().filter(h => h.id !== u.id);
+  // Marque d'isolement : s'écarter du héros marqué (ou des autres si c'est soi)
+  if (b.has(u, 'isolement')) d += 45 * others.filter(h => dist(h.pos, p) <= 2).length;
+  else if (others.some(h => b.has(h, 'isolement') && dist(h.pos, p) <= 2)) d += 45;
+  // Chaîne brûlante : se regrouper autour du héros visé pour partager les dégâts
+  if (b.has(u, 'chaine')) d -= 25 * Math.min(3, others.filter(h => cheb(h.pos, p) <= 1).length);
+  else if (u.hp > u.maxHp * 0.5 && !b.has(u, 'isolement') && others.some(h => b.has(h, 'chaine') && cheb(h.pos, p) <= 1)) d -= 30;
   return d;
 }
 
@@ -154,7 +165,7 @@ export function playHeroTurn(b: Battle): BattleEvent[] {
     if (!u.moved) for (const r of b.moveTargets(u).values()) if (!eq(r.pos, u.pos)) positions.push(r.pos);
     let best: { from: Pos; id: string; target: Pos; sc: number } | undefined;
     for (const from of positions) {
-      const posPenalty = danger(b, from) + (eq(from, u.pos) ? 0 : 1);
+      const posPenalty = danger(b, from, u) + (eq(from, u.pos) ? 0 : 1);
       for (const id of u.abilities) {
         if (ABILITIES[id].free || !b.canUse(u, id).ok) continue;
         for (const target of b.validTargets(u, id, from)) {
@@ -185,7 +196,7 @@ export function playHeroTurn(b: Battle): BattleEvent[] {
       let bestPos: Pos | undefined; let bestSc = Infinity;
       for (const r of b.moveTargets(u).values()) {
         const dv = d[idx(b.s, r.pos)];
-        const sc = Math.abs((dv < 0 ? 99 : dv) - keep) * 10 + danger(b, r.pos);
+        const sc = Math.abs((dv < 0 ? 99 : dv) - keep) * 10 + danger(b, r.pos, u);
         if (sc < bestSc) { bestSc = sc; bestPos = r.pos; }
       }
       if (bestPos && !eq(bestPos, u.pos)) ev.push(...b.move(bestPos));

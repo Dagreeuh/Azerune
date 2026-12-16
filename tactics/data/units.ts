@@ -20,6 +20,10 @@ export interface UnitTemplate {
   ai?: string;
   boss?: boolean;
   initiative: number;   // position de départ sur la frise (plus bas = plus tôt)
+  /** Boss : tour où il entre en Rage (18 par défaut). */
+  enrageAt?: number;
+  /** Boss : taille de la jauge de Rupture (100 par défaut). */
+  ruptureMax?: number;
 }
 
 // Héros : statistiques « à nu » ; l'équipement (data/items.ts) s'y ajoute.
@@ -104,5 +108,25 @@ export const TEMPLATES: Record<string, UnitTemplate> = {
     kind: 'gardienne', name: 'Gardienne des Cendres', team: 'enemy', role: 'boss',
     hp: 3800, power: 120, armor: 0.2, move: 2, speed: 0.8, boss: true,
     abilities: ['balayage', 'embrasement', 'frappeBoss', 'eruption'], ai: 'boss', initiative: 50,
+  },
+  // — Raid : Cœur du Brasier (statistiques de base ; le raid se joue en Normal) —
+  geolier: {
+    kind: 'geolier', name: 'Geôlier écarlate', team: 'enemy', role: 'boss',
+    hp: 14500, power: 420, armor: 0.2, move: 2, speed: 0.85, boss: true, enrageAt: 25, ruptureMax: 150,
+    abilities: ['frappeGeolier', 'chaineBrulante', 'marqueIsolement'], ai: 'boss', initiative: 50,
+  },
+  forgeronne: {
+    kind: 'forgeronne', name: 'La Forgeronne', team: 'enemy', role: 'boss',
+    hp: 11000, power: 270, armor: 0.2, move: 2, speed: 0.85, boss: true, enrageAt: 25, ruptureMax: 150,
+    abilities: ['marteau', 'escarbilles'], ai: 'boss', initiative: 50,
+  },
+  soufflet: {
+    kind: 'soufflet', name: 'Soufflet', team: 'enemy', role: 'enemy',
+    hp: 900, power: 0, armor: 0.1, move: 0, abilities: [], ai: 'inerte', initiative: 999,
+  },
+  avatar: {
+    kind: 'avatar', name: 'Avatar du Brasier', team: 'enemy', role: 'boss',
+    hp: 12500, power: 120, armor: 0.2, move: 2, speed: 0.85, boss: true, enrageAt: 25, ruptureMax: 150,
+    abilities: ['frappeAvatar', 'pouls', 'chaineBrulante', 'marqueIsolement', 'effondrement'], ai: 'boss', initiative: 50,
   },
 };

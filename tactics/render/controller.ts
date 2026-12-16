@@ -1,12 +1,14 @@
 import { ABILITIES } from '../data/abilities';
 import { DUNGEON, roomTurns } from '../data/dungeon';
 import { ENCOUNTERS } from '../data/encounters';
+import { RAID_BOSSES } from '../data/raid';
 import { Battle } from '../engine/battle';
 import { eq, unitAt } from '../engine/grid';
 import type { BattleEvent, BattleState, Pos } from '../engine/types';
 import { playHeroTurn } from '../sim/bot';
 import type { BattleScene } from './BattleScene';
-import { PARTY_SIZE, abandonKey, award, completeKey, loadProfile, loadouts, settleCombat } from './profile';
+import { PARTY_SIZE, abandonKey, award, awardRaid, completeKey, loadProfile, loadouts, raidGroup, raidLoadouts, settleCombat, settleRaidBoss } from './profile';
+import { RAID_SIZE } from '../data/raid';
 import { Hud } from './ui/hud';
 
 const REFRESH = new Set(['turnStart', 'damage', 'heal', 'resource', 'statusAdd', 'statusRemove', 'momentum', 'rupture', 'downed', 'revive', 'death', 'castStart', 'castResolve', 'castCancel', 'summon', 'reaction']);
@@ -35,6 +37,9 @@ export class Controller {
       startKey: () => this.startKey(),
       startRoom: () => this.startRoom(),
       abandonKey: () => { abandonKey(this.hud.profile); this.hud.run = null; this.hud.refresh(); this.hud.showMenu(); },
+      startRaid: () => this.startRaid(),
+      startRaidBoss: () => this.startRaidBoss(),
+      leaveRaid: () => { const r = this.hud.raid; this.hud.raid = null; if (r && r.boss > 0) this.hud.showRaidEnd(r, false); else this.hud.showMenu(); },
     });
     this.hud.profile = loadProfile();
     scene.onHover = p => this.onHover(p);
@@ -47,6 +52,7 @@ export class Controller {
   start(id: string) {
     if (this.hud.profile.party.length !== PARTY_SIZE) { this.hud.showMenu(); return; }
     this.hud.run = null;
+    this.hud.raid = null;
     this.launch(Battle.create(ENCOUNTERS[id], this.seed(), this.hud.difficulty, loadouts(this.hud.profile), undefined, this.hud.profile.party));
   }
 
@@ -54,6 +60,7 @@ export class Controller {
   startKey() {
     if (this.hud.profile.party.length !== PARTY_SIZE) { this.hud.showMenu(); return; }
     const k = this.hud.profile.key;
+    this.hud.raid = null;
     this.hud.run = { level: k.level, affixes: [...k.affixes], room: 0, turns: 0, downs: 0, wipes: 0 };
     this.startRoom();
   }
@@ -62,6 +69,42 @@ export class Controller {
   startRoom() {
     const r = this.hud.run!;
     this.launch(Battle.create(ENCOUNTERS[DUNGEON.rooms[r.room]], this.seed(), 'normal', loadouts(this.hud.profile), { level: r.level, affixes: r.affixes }, this.hud.profile.party), r.room > 0 || r.wipes > 0);
+  }
+
+  /** Raid à 6 : les 3 boss à la suite, chaque boss avec PV et ressources à neuf. */
+  startRaid() {
+    if (raidGroup(this.hud.profile).length !== RAID_SIZE) { this.hud.showMenu(); return; }
+    this.hud.run = null;
+    this.hud.raid = { boss: 0, wipes: 0, downs: 0, loot: [], gains: 0, upkeep: 0 };
+    this.startRaidBoss();
+  }
+
+  startRaidBoss() {
+    const r = this.hud.raid!;
+    const p = this.hud.profile;
+    this.launch(Battle.create(RAID_BOSSES[r.boss], this.seed(), 'normal', raidLoadouts(p), undefined, raidGroup(p)), r.boss > 0 || r.wipes > 0);
+  }
+
+  /** Fin d'un boss du raid : butin et Or, puis boss suivant, nouvel essai ou fin du raid. */
+  private afterRaidBoss(won: boolean) {
+    const r = this.hud.raid!;
+    const p = this.hud.profile;
+    r.downs += this.b.s.downs;
+    const gold = settleRaidBoss(p, r.boss, won);
+    r.gains += gold.gains;
+    r.upkeep += gold.upkeep;
+    let show: () => void;
+    if (!won) { r.wipes++; show = () => this.hud.showRaidWipe(gold); }
+    else {
+      const loot = awardRaid(p, r.boss);
+      r.loot.push(...loot);
+      const index = r.boss;
+      r.boss++;
+      if (r.boss >= RAID_BOSSES.length) { this.hud.raid = null; show = () => this.hud.showRaidEnd(r, true); }
+      else show = () => this.hud.showRaidBossClear(index, loot, gold);
+    }
+    this.hud.refresh();
+    setTimeout(show, 700);
   }
 
   private launch(b: Battle, keepMeter = false) {
@@ -110,6 +153,7 @@ export class Controller {
       this.scene.clearHighlights();
       const won = this.b.s.outcome === 'victory';
       if (this.hud.run) { this.afterRoom(won); return; }
+      if (this.hud.raid) { this.afterRaidBoss(won); return; }
       const loot = won ? award(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty) : [];
       const gold = settleCombat(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty, won);
       setTimeout(() => this.hud.showEnd(won ? 'victory' : 'defeat', loot, gold), 700);

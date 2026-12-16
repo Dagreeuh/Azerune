@@ -3,7 +3,7 @@ import type { Difficulty, Rarity } from '../engine/types';
 
 export const BOT_PRICE = 300;
 /** Entretien d'un bot, retiré des gains à la fin de la sortie. */
-export const BOT_UPKEEP = { combat: 5, key: 15 };
+export const BOT_UPKEEP = { combat: 5, key: 15, raidBoss: 5 };
 /** Bots offerts à la création du champion. */
 export const FREE_BOTS = 3;
 /** Statistiques d'un bot par rapport à un équipement standard au niveau du champion. */

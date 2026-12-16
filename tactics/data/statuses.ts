@@ -17,5 +17,8 @@ export const STATUS_INFO: Record<StatusId, { name: string; desc: string; color: 
   veille: { name: 'Veillé', desc: 'Le Fauve du Chasseur reste auprès de cet allié et attaque ses agresseurs.', color: '#a3e635', good: true },
   regen: { name: 'Régénération', desc: 'Soin au début de chaque tour. Arrivée à terme : floraison (+1 Sève au Druide).', color: '#86efac', good: true },
   ecorce: { name: 'Peau d’écorce', desc: 'Le prochain coup subi est réduit.', color: '#a3794f', good: true },
+  chaine: { name: 'Chaîne brûlante', desc: 'Les dégâts de l’incantation sont répartis entre les héros à 1 case (diagonales comprises) : regroupez-vous !', color: '#f97316', good: false },
+  isolement: { name: 'Marque d’isolement', desc: 'À la fin de son tour, brûle les alliés à 2 cases ou moins : écartez-vous !', color: '#ef4444', good: false },
+  attise: { name: 'Attisée', desc: '+15 % de dégâts par cumul tant qu’un Soufflet est debout.', color: '#fb923c', good: true },
   enrage: { name: 'Rage', desc: '+50 % de dégâts infligés.', color: '#ff2a00', good: true },
 };

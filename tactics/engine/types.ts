@@ -9,7 +9,7 @@ export type UnitState = 'alive' | 'downed' | 'dead';
 
 export type StatusId =
   | 'expose' | 'ralenti' | 'gele' | 'saignement' | 'provoque' | 'affaibli'
-  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive' | 'exalte' | 'veille' | 'regen' | 'ecorce';
+  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive' | 'exalte' | 'veille' | 'regen' | 'ecorce' | 'chaine' | 'isolement' | 'attise';
 
 export interface Status {
   id: StatusId;
@@ -185,6 +185,8 @@ export interface BattleState {
   difficulty: Difficulty;
   mythic?: MythicMods;     // clé Mythique+ en cours
   downs: number;           // héros tombés à terre pendant ce combat
+  /** Relèvements restants (Relever, Renaissance) ; illimité si absent. */
+  revivesLeft?: number;
 }
 
 export interface MythicMods { level: number; affixes: string[] }

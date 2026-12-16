@@ -3,7 +3,13 @@ import type { Battle } from './battle';
 import { dist, eq, hasLos, idx, pathDistances, reachable } from './grid';
 import type { Intent, Pos, Unit } from './types';
 
-const BOSS_PATTERN = ['frappeBoss', 'balayage', 'frappeBoss', 'embrasement', 'eruption'];
+const BOSS_PATTERN: Record<string, string[]> = {
+  gardienne: ['frappeBoss', 'balayage', 'frappeBoss', 'embrasement', 'eruption'],
+  geolier: ['frappeGeolier', 'chaineBrulante', 'frappeGeolier', 'frappeGeolier', 'marqueIsolement'],
+  forgeronne: ['marteau', 'escarbilles', 'marteau', 'marteau'],
+  avatar: ['frappeAvatar', 'pouls', 'chaineBrulante', 'frappeAvatar', 'pouls', 'marqueIsolement'],
+};
+const BOSS_MELEE: Record<string, string> = { gardienne: 'frappeBoss', geolier: 'frappeGeolier', forgeronne: 'marteau', avatar: 'frappeAvatar' };
 
 function nearest(b: Battle, u: Unit, list: Unit[]): Unit | undefined {
   const d = pathDistances(b.s, u.pos);
@@ -20,6 +26,11 @@ function chooseTarget(b: Battle, u: Unit, abilityId: string): Unit | undefined {
   if (!heroes.length) return undefined;
   const taunt = b.status(u, 'provoque');
   const taunter = b.unit(taunt?.sourceId);
+  if (abilityId === 'chaineBrulante') return [...heroes].sort((a, c) => dist(c.pos, u.pos) - dist(a.pos, u.pos) || a.hp - c.hp)[0];
+  if (abilityId === 'marqueIsolement') {
+    const near = (h: Unit) => heroes.filter(o => o.id !== h.id && dist(o.pos, h.pos) <= 2).length;
+    return [...heroes].sort((a, c) => near(c) - near(a) || dist(a.pos, u.pos) - dist(c.pos, u.pos))[0];
+  }
   if (taunter && taunter.state === 'alive' && ABILITIES[abilityId].target === 'enemy') return taunter;
   switch (u.ai) {
     case 'rodeur':
@@ -39,6 +50,10 @@ function chooseTarget(b: Battle, u: Unit, abilityId: string): Unit | undefined {
 export function planIntent(b: Battle, u: Unit) {
   if (u.state !== 'alive') return;
   let intent: Intent | null = null;
+  if (u.ai === 'inerte') {
+    u.intent = null;
+    return;
+  }
   if (u.cast) {
     const d = ABILITIES[u.cast.abilityId];
     intent = { abilityId: d.id, targetId: u.cast.targetId, label: `${d.name} (${u.cast.turnsLeft})`, heavy: true };
@@ -49,7 +64,10 @@ export function planIntent(b: Battle, u: Unit) {
       case 'brute': abilityId = (u.aiState.n ?? 0) % 2 === 1 ? 'coupLourd' : 'coup'; break;
       case 'rodeur': abilityId = 'dague'; break;
       case 'pyro': abilityId = 'bouleDeFeu'; break;
-      case 'boss': abilityId = BOSS_PATTERN[(u.aiState.p ?? 0) % BOSS_PATTERN.length]; break;
+      case 'boss': {
+        const pat = BOSS_PATTERN[u.kind] ?? BOSS_PATTERN.gardienne;
+        abilityId = u.aiState.collapse ? 'effondrement' : pat[(u.aiState.p ?? 0) % pat.length];
+      } break;
       case 'acolyte': {
         const allies = b.alive('enemy');
         const hurt = allies.filter(a => a.hp < a.maxHp * 0.75).sort((a, c) => a.hp / a.maxHp - c.hp / c.maxHp)[0];
@@ -103,7 +121,7 @@ function approach(b: Battle, u: Unit, target: Unit, range: number, kite: boolean
 
 export function runAI(b: Battle, u: Unit) {
   u.aiState.n = (u.aiState.n ?? 0) + 1;
-  if (u.actions <= 0 || u.state !== 'alive') return;
+  if (u.actions <= 0 || u.state !== 'alive' || u.ai === 'inerte') return;
   if (!u.intent || u.intent.abilityId === undefined) planIntent(b, u);
   let intent = u.intent!;
   let d = ABILITIES[intent.abilityId];
@@ -116,7 +134,7 @@ export function runAI(b: Battle, u: Unit) {
     d = ABILITIES[intent.abilityId];
     target = b.unit(intent.targetId);
   }
-  if (u.ai === 'boss') u.aiState.p = (u.aiState.p ?? 0) + 1;
+  if (u.ai === 'boss' && intent.abilityId !== 'effondrement') u.aiState.p = (u.aiState.p ?? 0) + 1;
 
   // capacités sans cible : Éruption, Embrasement
   if (d.target === 'self' || d.area === 'cells') {
@@ -132,6 +150,6 @@ export function runAI(b: Battle, u: Unit) {
   } else if (d.melee) {
     // repli : frapper un héros adjacent
     const adj = b.alive('hero').find(h => dist(h.pos, u.pos) === 1 && !h.pet) ?? b.alive('hero').find(h => dist(h.pos, u.pos) === 1);
-    if (adj) b.executeAbility(u, ABILITIES[u.ai === 'boss' ? 'frappeBoss' : 'coup'], adj.pos);
+    if (adj) b.executeAbility(u, ABILITIES[u.ai === 'boss' ? BOSS_MELEE[u.kind] ?? 'frappeBoss' : 'coup'], adj.pos);
   }
 }

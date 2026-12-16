@@ -17,6 +17,9 @@ export const K = {
   // ennemis
   coup: 1.0, coupLourd: 1.8, dague: 1.1, bouleDeFeu: 1.4, feuAuSol: 25, soinSombre: 1.2, voile: 0.8, traitCendre: 0.6,
   balayage: 1.6, embrasement: 1.0, frappeBoss: 1.3, eruption: 1.8,
+  // raid
+  frappeGeolier: 1.2, chaineBrulante: 5, isolement: 0.8, marteau: 1.3, escarbilles: 1.2, attise: 0.15,
+  frappeAvatar: 1.3, pouls: 0.44, poulsHausse: 0.15, effondrement: 1.65,
 };
 
 export const ABILITIES: Record<string, AbilityDef> = {
@@ -79,6 +82,15 @@ export const ABILITIES: Record<string, AbilityDef> = {
   balayage: { id: 'balayage', name: 'Balayage', desc: 'Incantation 1 tour. Cône frontal dévastateur.', tier: 'N', range: 1, target: 'enemy', area: 'cone', cast: 1, telegraphed: true, icon: 'heavy' },
   embrasement: { id: 'embrasement', name: 'Embrasement', desc: 'Les cases marquées s’enflamment au tour suivant.', tier: 'N', range: 99, target: 'enemy', area: 'cells', cast: 1, telegraphed: true, icon: 'fire' },
   frappeBoss: { id: 'frappeBoss', name: 'Frappe des cendres', desc: 'Attaque au corps à corps.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'sword' },
+  // — Raid : Cœur du Brasier —
+  frappeGeolier: { id: 'frappeGeolier', name: 'Fouet de chaînes', desc: 'Attaque au corps à corps.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'sword' },
+  chaineBrulante: { id: 'chaineBrulante', name: 'Chaîne brûlante', desc: 'Incantation 1 tour. Suit sa cible : gros dégâts répartis entre tous les héros à 1 case d’elle. Regroupez-vous pour les partager !', tier: 'N', range: 99, target: 'enemy', area: 'square3', cast: 1, telegraphed: true, homing: true, icon: 'fire' },
+  marqueIsolement: { id: 'marqueIsolement', name: 'Marque d’isolement', desc: 'Le héros marqué brûle ses alliés à 2 cases ou moins à la fin de son prochain tour. Écartez-vous !', tier: 'N', range: 99, target: 'enemy', icon: 'fire' },
+  marteau: { id: 'marteau', name: 'Marteau de forge', desc: 'Attaque au corps à corps.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'sword' },
+  escarbilles: { id: 'escarbilles', name: 'Escarbilles', desc: 'Incantation 1 tour. Suit sa cible : zone en croix autour d’elle.', tier: 'N', range: 99, target: 'enemy', area: 'cross', cast: 1, telegraphed: true, homing: true, icon: 'fire' },
+  frappeAvatar: { id: 'frappeAvatar', name: 'Poing du Brasier', desc: 'Attaque au corps à corps.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'sword' },
+  pouls: { id: 'pouls', name: 'Pouls du Brasier', desc: 'Dégâts à tous les héros, plus forts à chaque Pouls.', tier: 'N', range: 99, target: 'self', area: 'room', icon: 'eruption' },
+  effondrement: { id: 'effondrement', name: 'Effondrement', desc: 'Incantation 2 tours. Frappe toute la salle. Seule une Rupture complète l’annule.', tier: 'N', range: 99, target: 'self', area: 'room', cast: 2, telegraphed: true, icon: 'eruption' },
   eruption: { id: 'eruption', name: 'Éruption', desc: 'Incantation 2 tours. Frappe toute la salle. Seule une Rupture complète l’annule.', tier: 'N', range: 99, target: 'self', area: 'room', cast: 2, telegraphed: true, icon: 'eruption' },
 };
 

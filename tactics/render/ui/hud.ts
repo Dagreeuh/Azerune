@@ -1,6 +1,7 @@
 import { ABILITIES, REACTIONS, TIME_COST } from '../../data/abilities';
 import { AFFIXES, DUNGEON, dungeonIlvl, keyScale, roomTurns } from '../../data/dungeon';
 import { ENCOUNTERS } from '../../data/encounters';
+import { RAID, RAID_REWARDS, RAID_SIZE } from '../../data/raid';
 import { ARMOR_TYPE, PERKS, RARITY, SEC_NAME, SLOTS, SLOT_NAME, avgIlvl, gearTotals } from '../../data/items';
 import { TALENTS, TALENT_BY_ID } from '../../data/talents';
 import { TEMPLATES } from '../../data/units';
@@ -8,7 +9,7 @@ import { STATUS_INFO } from '../../data/statuses';
 import type { Battle } from '../../engine/battle';
 import { DIFFICULTY } from '../../engine/battle';
 import type { BattleEvent, Difficulty, Item, SecStat, Unit } from '../../engine/types';
-import { HERO_KINDS, PARTY_SIZE, buyBot, canBuyBot, chooseMain, heroItems, sell, sellPrice, toggleParty, type GoldResult, type KeyResult, type KeyRun, type Profile, chooseTalent, equip, equippedItems, isEquipped, resetProfile } from '../profile';
+import { HERO_KINDS, PARTY_SIZE, buyBot, isRenfort, maxRenforts, raidGroup, toggleRaid, type RaidRun, canBuyBot, chooseMain, heroItems, sell, sellPrice, toggleParty, type GoldResult, type KeyResult, type KeyRun, type Profile, chooseTalent, equip, equippedItems, isEquipped, resetProfile } from '../profile';
 import { BOT_PRICE, BOT_UPKEEP } from '../../data/economy';
 import { MODE_NAME, Meter, type MeterMode, sourceName } from '../meter';
 import { PORTRAITS } from '../sprites';
@@ -48,6 +49,9 @@ export interface HudActions {
   startKey(): void;
   startRoom(): void;
   abandonKey(): void;
+  startRaid(): void;
+  startRaidBoss(): void;
+  leaveRaid(): void;
 }
 
 export class Hud {
@@ -62,6 +66,7 @@ export class Hud {
   meter = new Meter();
   /** Clé Mythique+ en cours, ou null. */
   run: KeyRun | null = null;
+  raid: RaidRun | null = null;
   /** Écran où revient le bouton Retour des Champions. */
   private champBack = () => this.showMenu();
   private meterMode: MeterMode = 'degats';
@@ -388,7 +393,7 @@ export class Hud {
 
   // ───────────────────────── écrans ─────────────────────────
   showMenu() {
-    if (this.run && this.b?.s.outcome === 'ongoing') { this.showPause(); return; }
+    if ((this.run || this.raid) && this.b?.s.outcome === 'ongoing') { this.showPause(); return; }
     if (!this.profile.main) { this.showChampionSelect(); return; }
     if (this.profile.freeBots > 0) { this.showRecruit(); return; }
     this.champBack = () => this.showMenu();
@@ -416,6 +421,7 @@ export class Hud {
         <div class="affixes">${this.affixChips(k.affixes)}</div>
         <div class="key-card-foot"><span>Butin : 2 objets niv. ${dungeonIlvl(k.level)}, +1 dans les temps</span><button class="key-go" data-key="1">Lancer la clé</button></div>
       </div>
+      ${this.raidCard()}
       <button class="champ-link" data-champ="1">
         <span class="champ-link-title">Champions — talents et équipement</span>
         <span class="champ-link-heroes">${[this.profile.main!, ...this.profile.bots].map(k => `<span><img src="${PORTRAITS[k]}" alt="">niv. ${avgIlvl(heroItems(this.profile, k))}</span>`).join('')}</span>
@@ -440,6 +446,34 @@ export class Hud {
     o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions(this.profile.main!);
     o.querySelector<HTMLElement>('[data-recruit]')!.onclick = () => this.showRecruit();
     o.querySelector<HTMLElement>('[data-key]')!.onclick = () => ready && this.act.startKey();
+    o.querySelectorAll<HTMLElement>('[data-raidpick]').forEach(el => el.onclick = () => { toggleRaid(this.profile, el.dataset.raidpick!); $('tooltip').style.display = 'none'; this.showMenu(); });
+    o.querySelector<HTMLElement>('[data-raid]')!.onclick = () => raidGroup(this.profile).length === RAID_SIZE && this.act.startRaid();
+  }
+
+  /** Carte du raid : groupe de 6 (champion, bots, renforts −20 %), récompenses. */
+  private raidCard(): string {
+    const p = this.profile;
+    const g = raidGroup(p);
+    const ready = g.length === RAID_SIZE;
+    const renforts = g.filter(k => isRenfort(p, k)).length;
+    const chips = [p.main!, ...p.bots, ...HERO_KINDS.filter(k => isRenfort(p, k))].map(k => {
+      const on = g.includes(k);
+      const main = k === p.main;
+      const ren = isRenfort(p, k);
+      const blocked = !on && (g.length >= RAID_SIZE || (ren && renforts >= maxRenforts(p)));
+      const tag = main ? 'Champion' : ren ? 'Renfort −20 %' : 'Bot';
+      const tip = main ? `<b>${TEMPLATES[k].name}</b> — votre champion`
+        : ren ? `<b>${TEMPLATES[k].name}</b> — renfort temporaire<br>Gratuit, statistiques −20 %. Possible tant que vous avez moins de 5 bots (${maxRenforts(p)} place${maxRenforts(p) > 1 ? 's' : ''}).`
+        : `<b>${TEMPLATES[k].name}</b> — bot<br>Entretien : ${BOT_UPKEEP.raidBoss} Or par boss tenté.`;
+      return `<button class="pp ${on ? 'on' : ''} ${main ? 'main' : ''} ${ren ? 'renfort' : ''} ${blocked ? 'off' : ''}" data-raidpick="${k}" data-tip="${esc(tip)}"><img src="${PORTRAITS[k]}" alt="">${esc(TEMPLATES[k].name)}<small>${tag}</small></button>`;
+    }).join('');
+    const last = RAID_REWARDS[RAID_REWARDS.length - 1];
+    return `<div class="key-card raid-card ${ready ? '' : 'locked'}">
+        <div class="key-card-head"><b>Raid — ${esc(RAID.name)} <span class="key-lvl">6 héros</span></b>
+          <span>${RAID.bosses.map(e => esc(e.name)).join(' · ')} — à la suite, Normal. Un échec fait recommencer le boss en cours.</span></div>
+        <div class="party-pick"><span>Groupe (${g.length}/${RAID_SIZE}) :</span>${chips}${ready ? '' : '<em>Il faut 6 héros.</em>'}</div>
+        <div class="key-card-foot"><span>Butin : 1 objet niv. ${RAID_REWARDS[0].ilvl} et ${RAID_REWARDS[0].gold} Or par boss ; dernier boss : ${last.count} objets niv. ${last.ilvl}, ${last.gold} Or, légendaire possible</span><button class="key-go" data-raid="1">Lancer le raid</button></div>
+      </div>`;
   }
 
   // ───────────────────────── champion principal et bots ─────────────────────────
@@ -506,6 +540,15 @@ export class Hud {
   private showPause() {
     const o = $('overlay');
     o.className = 'show';
+    if (this.raid) {
+      o.innerHTML = `<div class="menu">
+        <h1>Pause</h1><div class="sub">${esc(RAID.name)} en cours — boss ${this.raid.boss + 1} / ${RAID.bosses.length}.</div>
+        <div class="cards"><button class="card" data-resume="1"><b>Reprendre</b></button>
+        <button class="card" data-leave="1"><b>Quitter le raid</b><span>Le butin déjà gagné est conservé.</span></button></div></div>`;
+      o.querySelector<HTMLElement>('[data-resume]')!.onclick = () => this.hideOverlay();
+      o.querySelector<HTMLElement>('[data-leave]')!.onclick = () => this.act.leaveRaid();
+      return;
+    }
     o.innerHTML = `<div class="menu">
       <h1>Pause</h1><div class="sub">${esc(DUNGEON.name)} +${this.run!.level} en cours — ${this.runTurns().toFixed(1)} / ${DUNGEON.limit} tours.</div>
       <div class="cards"><button class="card" data-resume="1"><b>Reprendre</b></button>
@@ -569,6 +612,70 @@ export class Hud {
       <div class="cards"><button class="card" data-key="1"><b>Lancer la clé +${res.to}</b></button><button class="card" data-champ="1"><b>Champions</b><span>Équiper le butin</span></button><button class="card" data-menu="1"><b>Menu</b></button></div></div>`;
     o.querySelector<HTMLElement>('[data-key]')!.onclick = () => this.act.startKey();
     o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions(res.loot[0]?.cls);
+    o.querySelector<HTMLElement>('[data-menu]')!.onclick = () => this.act.menu();
+  }
+
+  // ───────────────────────── raid : écrans ─────────────────────────
+  private raidSteps(r: RaidRun, done: boolean): string {
+    return `<div class="raid-steps">${RAID.bosses.map((e, i) => `<span class="${i < r.boss || done ? 'done' : i === r.boss ? 'cur' : ''}">${i + 1}. ${esc(e.name)}</span>`).join('')}</div>`;
+  }
+
+  /** Boss vaincu : butin, Or, puis boss suivant (PV et ressources à neuf). */
+  showRaidBossClear(index: number, loot: Item[], gold: GoldResult) {
+    const r = this.raid!;
+    this.champBack = () => this.showRaidBossClear(index, loot, gold);
+    const o = $('overlay');
+    o.className = 'show';
+    o.innerHTML = `<div class="menu end victory">
+      <h1>${esc(RAID.bosses[index].name)} vaincu${index === 1 ? 'e' : ''}</h1>
+      <div class="sub">Le groupe reprend son souffle : PV et ressources remis à neuf.</div>
+      ${this.raidSteps(r, false)}
+      ${this.goldLine(gold)}
+      ${this.meterSummary()}
+      <h3 class="loot-title">Butin</h3><div class="loot">${loot.map(it => this.itemCard(it, ` · pour ${esc(TEMPLATES[it.cls].name)}`)).join('')}</div>
+      <div class="cards"><button class="card" data-next="1"><b>Boss suivant</b><span>${esc(RAID.bosses[r.boss].name)}</span></button>
+      <button class="card" data-champ="1"><b>Champions</b><span>Équiper le butin</span></button>
+      <button class="card" data-leave="1"><b>Quitter le raid</b></button></div></div>`;
+    o.querySelector<HTMLElement>('[data-next]')!.onclick = () => this.act.startRaidBoss();
+    o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions(loot[0]?.cls);
+    o.querySelector<HTMLElement>('[data-leave]')!.onclick = () => this.act.leaveRaid();
+  }
+
+  /** Le groupe est tombé : le boss en cours recommence (aucune autre pénalité que l'entretien). */
+  showRaidWipe(gold: GoldResult) {
+    const r = this.raid!;
+    this.champBack = () => this.showRaidWipe(gold);
+    const o = $('overlay');
+    o.className = 'show';
+    o.innerHTML = `<div class="menu end defeat">
+      <h1>Groupe vaincu</h1>
+      <div class="sub">${esc(RAID.bosses[r.boss].name)} vous a eus. Changez de placement, de talents ou de groupe, puis retentez.</div>
+      ${this.raidSteps(r, false)}
+      ${this.goldLine(gold)}
+      ${this.meterSummary()}
+      <div class="cards"><button class="card" data-retry="1"><b>Retenter le boss</b><span>${esc(RAID.bosses[r.boss].name)}</span></button>
+      <button class="card" data-champ="1"><b>Champions</b><span>Talents et équipement</span></button>
+      <button class="card" data-leave="1"><b>Quitter le raid</b></button></div></div>`;
+    o.querySelector<HTMLElement>('[data-retry]')!.onclick = () => this.act.startRaidBoss();
+    o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions();
+    o.querySelector<HTMLElement>('[data-leave]')!.onclick = () => this.act.leaveRaid();
+  }
+
+  /** Fin du raid (terminé ou quitté) : bilan et butin cumulés. */
+  showRaidEnd(r: RaidRun, complete: boolean) {
+    this.champBack = () => this.showMenu();
+    const o = $('overlay');
+    o.className = 'show';
+    const g: GoldResult = { gains: r.gains, upkeep: r.upkeep, gold: this.profile.gold };
+    o.innerHTML = `<div class="menu end ${complete ? 'victory' : 'defeat'}">
+      <h1>${complete ? 'Raid terminé !' : 'Raid quitté'}</h1>
+      <div class="sub">${esc(RAID.name)} : ${complete ? RAID.bosses.length : r.boss} boss vaincu${r.boss > 1 || complete ? 's' : ''} · ${r.downs} à terre · ${r.wipes} échec${r.wipes > 1 ? 's' : ''}.</div>
+      ${this.raidSteps(r, complete)}
+      ${this.goldLine(g)}
+      ${complete ? this.meterSummary() : ''}
+      ${r.loot.length ? `<h3 class="loot-title">Butin du raid</h3><div class="loot">${r.loot.map(it => this.itemCard(it, ` · pour ${esc(TEMPLATES[it.cls].name)}`)).join('')}</div>` : ''}
+      <div class="cards"><button class="card" data-champ="1"><b>Champions</b><span>Équiper le butin</span></button><button class="card" data-menu="1"><b>Menu</b></button></div></div>`;
+    o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions(r.loot[0]?.cls);
     o.querySelector<HTMLElement>('[data-menu]')!.onclick = () => this.act.menu();
   }
 
@@ -661,10 +768,10 @@ export class Hud {
     });
     o.querySelectorAll<HTMLElement>('[data-eq]').forEach(el => el.onclick = () => { equip(p, el.dataset.eq!); $('tooltip').style.display = 'none'; this.showChampions(kind); });
     o.querySelectorAll<HTMLElement>('[data-sell]').forEach(el => el.onclick = () => { sell(p, el.dataset.sell!); $('tooltip').style.display = 'none'; this.showChampions(kind); });
-    o.querySelector<HTMLElement>('[data-switch]')!.onclick = () => (this.run ? this.toast('Impossible pendant une clé') : this.showChampionSelect());
+    o.querySelector<HTMLElement>('[data-switch]')!.onclick = () => (this.run ? this.toast('Impossible pendant une clé') : this.raid ? this.toast('Impossible pendant un raid') : this.showChampionSelect());
     o.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.champBack();
     o.querySelector<HTMLElement>('[data-reset]')!.onclick = () => {
-      if (confirm('Réinitialiser le profil (champion, bots, Or, talents, équipement et sac) ?')) { this.profile = resetProfile(); this.run = null; this.showMenu(); }
+      if (confirm('Réinitialiser le profil (champion, bots, Or, talents, équipement et sac) ?')) { this.profile = resetProfile(); this.run = null; this.raid = null; this.showMenu(); }
     };
   }
 

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "sim": "vite-node sim/run.ts",
+    "raid": "vite-node sim/raid.ts",
     "mythic": "vite-node sim/mythic.ts"
   },
   "dependencies": {

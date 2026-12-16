@@ -47,12 +47,20 @@ const FX: Record<string, { kind: 'melee' | 'bolt' | 'beam' | 'self' | 'none'; co
   frappeBoss: { kind: 'melee', color: 0xff6a1f }, traitCendre: { kind: 'bolt', color: 0xff8a2a }, voile: { kind: 'beam', color: 0xffb347 },
   soinSombre: { kind: 'self', color: 0x5df08a }, bouleDeFeu: { kind: 'self', color: 0xff7b1c }, balayage: { kind: 'self', color: 0xff3b3b },
   embrasement: { kind: 'self', color: 0xff7b1c }, eruption: { kind: 'self', color: 0xff3b3b },
+  frappeGeolier: { kind: 'melee', color: 0xff6a1f }, marteau: { kind: 'melee', color: 0xffb347 }, frappeAvatar: { kind: 'melee', color: 0xff3b3b },
+  chaineBrulante: { kind: 'self', color: 0xff7b1c }, marqueIsolement: { kind: 'beam', color: 0xef4444 }, escarbilles: { kind: 'self', color: 0xff8a2a },
+  pouls: { kind: 'self', color: 0xff6a1f }, effondrement: { kind: 'self', color: 0xff3b3b },
 };
 
 const INTENT_ICON: Record<string, string> = {
   coup: 'sword', dague: 'sword', frappeBoss: 'sword', traitCendre: 'fire', coupLourd: 'heavy', balayage: 'heavy',
   bouleDeFeu: 'fire', embrasement: 'fire', eruption: 'eruption', soinSombre: 'heal', voile: 'shield',
+  frappeGeolier: 'sword', marteau: 'sword', frappeAvatar: 'sword', chaineBrulante: 'fire', marqueIsolement: 'heavy', escarbilles: 'fire',
+  pouls: 'eruption', effondrement: 'eruption',
 };
+
+/** Rencontres de boss : sol de cendres, salle plus sombre. */
+const ASH = new Set(['gardienne', 'geolier', 'forgeronne', 'avatar']);
 
 export class BattleScene extends Phaser.Scene {
   b!: Battle;
@@ -117,7 +125,7 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.killAll();
     this.b = b;
     const s = b.s;
-    const boss = s.encounterId === 'gardienne';
+    const boss = ASH.has(s.encounterId);
     this.ox = Math.round((VIEW - s.width * T) / 2);
     this.oy = Math.round((VIEW - s.height * T) / 2) + 18;
     const keep = <G extends Phaser.GameObjects.GameObject>(o: G) => { this.built.push(o); return o; };
@@ -190,7 +198,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.dark) return;
     const s = this.b?.s;
     this.dark.clear();
-    this.dark.fill(0x070410, s?.encounterId === 'gardienne' ? 0.5 : 0.42);
+    this.dark.fill(0x070410, ASH.has(s?.encounterId ?? '') ? 0.5 : 0.42);
     const stamp = (x: number, y: number, r: number, a = 1) => {
       this.glowStamp.setPosition(x, y).setScale(r).setAlpha(a);
       this.dark.erase(this.glowStamp);
@@ -294,14 +302,16 @@ export class BattleScene extends Phaser.Scene {
       const tgt = this.b.unit(u.cast.targetId);
       if (d.homing && tgt && tgt.state === 'alive') cells = areaCells(this.b.s, d.area, tgt.pos, tgt.pos);
       const hero = u.team === 'hero';
-      const col = hero ? 0x5fb4ff : d.id === 'eruption' ? 0xff2a6a : 0xff3b3b;
+      const room = d.area === 'room';
+      const col = hero ? 0x5fb4ff : room ? 0xff2a6a : d.id === 'chaineBrulante' ? 0xffa21f : 0xff3b3b;
       for (const c of cells) {
-        this.teleG.fillStyle(col, d.id === 'eruption' ? 0.16 : 0.3).fillRect(this.ox + c.x * T + 2, this.oy + c.y * T + 2, T - 4, T - 4);
+        this.teleG.fillStyle(col, room ? 0.16 : 0.3).fillRect(this.ox + c.x * T + 2, this.oy + c.y * T + 2, T - 4, T - 4);
         this.teleG.lineStyle(2, col, 0.9).strokeRect(this.ox + c.x * T + 3, this.oy + c.y * T + 3, T - 6, T - 6);
       }
-      const anchor = d.id === 'eruption' ? u.pos : cells[Math.floor(cells.length / 2)] ?? u.pos;
-      const txt = this.add.text(this.cx(anchor), this.cy(anchor) + (d.id === 'eruption' ? 34 : 0), d.id === 'eruption' ? `ÉRUPTION ${u.cast.turnsLeft}` : String(u.cast.turnsLeft), {
-        fontFamily: FONT, fontSize: d.id === 'eruption' ? '20px' : '22px', color: hero ? '#bfe3ff' : '#ffdddd', stroke: '#000', strokeThickness: 4,
+      const anchor = room ? u.pos : d.homing && tgt ? tgt.pos : cells[Math.floor(cells.length / 2)] ?? u.pos;
+      const label = room ? `${d.name.toUpperCase()} ${u.cast.turnsLeft}` : d.id === 'chaineBrulante' ? `PARTAGEZ ${u.cast.turnsLeft}` : String(u.cast.turnsLeft);
+      const txt = this.add.text(this.cx(anchor), this.cy(anchor) + (room ? 34 : d.id === 'chaineBrulante' ? -30 : 0), label, {
+        fontFamily: FONT, fontSize: room || d.id === 'chaineBrulante' ? '20px' : '22px', color: hero ? '#bfe3ff' : '#ffdddd', stroke: '#000', strokeThickness: 4,
       }).setOrigin(0.5).setDepth(870);
       this.teleTexts.push(txt);
     }
@@ -785,7 +795,7 @@ export class BattleScene extends Phaser.Scene {
         await this.wait(160);
         return;
       }
-      case 'embrasement':
+      case 'embrasement': case 'chaineBrulante': case 'escarbilles':
         for (const c of cells) {
           const e = this.add.particles(this.cx(c), this.cy(c) + 16, 'px2', { x: { min: -16, max: 16 }, speedY: { min: -260, max: -120 }, lifespan: 500, scale: { start: 2.2, end: 0 }, tint: [0xffe86b, 0xff7b1c, 0xc2261b], blendMode: 'ADD', emitting: false }).setDepth(950);
           e.explode(40);
@@ -794,8 +804,8 @@ export class BattleScene extends Phaser.Scene {
         this.cameras.main.shake(200, 0.009);
         await this.wait(200);
         return;
-      case 'eruption': {
-        this.cameras.main.flash(350, 255, 70, 20);
+      case 'eruption': case 'effondrement': case 'pouls': {
+        this.cameras.main.flash(abilityId === 'pouls' ? 200 : 350, 255, 70, 20);
         this.cameras.main.shake(450, 0.018);
         for (const h of b.alive('hero')) this.burst(this.cx(h.pos), this.cy(h.pos), [0xffe86b, 0xff3b3b, 0xff7b1c], 40, 220, 'px2', 700);
         await this.wait(400);

@@ -1,7 +1,8 @@
 // Profil du joueur (champion principal, bots, Or, talents, équipement, sac), conservé dans le navigateur.
 import { MIN_KEY, keyDelta, rollAffixes } from '../data/dungeon';
 import { BOT_PRICE, BOT_SCALE, BOT_UPKEEP, FREE_BOTS, GOLD_WIN, SELL_PRICE, keyGold, settle } from '../data/economy';
-import { PERKS, STARTER, botItems, gearBudget, rollLoot, rollMythicLoot } from '../data/items';
+import { PERKS, STARTER, botItems, gearBudget, rollLoot, rollMythicLoot, rollRaidLoot } from '../data/items';
+import { RAID_REWARDS, RAID_SIZE, RENFORT_SCALE } from '../data/raid';
 import { TALENTS, defaultTalents } from '../data/talents';
 import type { Difficulty, HeroLoadout, Item, Slot } from '../engine/types';
 
@@ -25,6 +26,8 @@ export interface Profile {
   bots: string[];
   /** Bots encore offerts à choisir. */
   freeBots: number;
+  /** Groupe de raid (6) : le champion, des bots et des renforts. */
+  raidParty: string[];
 }
 
 export const PARTY_SIZE = 4;
@@ -37,7 +40,7 @@ const starterSet = (k: string) => Object.fromEntries(STARTER[k].map(i => [i.slot
 function fresh(): Profile {
   return {
     talents: Object.fromEntries(HERO_KINDS.map(k => [k, defaultTalents(k)])), equipped: {}, items: [], heroicBossWins: 0,
-    key: newKey(MIN_KEY, 0, 0), party: [], main: null, gold: 0, bots: [], freeBots: FREE_BOTS,
+    key: newKey(MIN_KEY, 0, 0), party: [], main: null, gold: 0, bots: [], freeBots: FREE_BOTS, raidParty: [],
   };
 }
 
@@ -52,6 +55,7 @@ export function loadProfile(): Profile {
         // sauvegarde d'avant le champion principal : il reste à le choisir
         if (p.main === undefined) { p.main = null; p.gold = 0; p.bots = []; p.freeBots = FREE_BOTS; }
         p.bots = p.bots.filter(k => HERO_KINDS.includes(k));
+        p.raidParty = (p.raidParty ?? []).filter(k => HERO_KINDS.includes(k));
         // talents d'une ancienne version : on remet le premier choix du rang
         for (const k of HERO_KINDS) p.talents[k] = TALENTS[k].map((rank, i) => (rank.some(t => t.id === p.talents[k]?.[i]) ? p.talents[k][i] : rank[0].id));
         return p;
@@ -232,3 +236,66 @@ export function abandonKey(p: Profile): GoldResult {
   saveProfile(p);
   return gold;
 }
+
+// ───────────────────────── raid à 6 ─────────────────────────
+/** Renforts temporaires possibles : tant que le joueur a moins de 5 bots. */
+export const maxRenforts = (p: Profile) => Math.max(0, RAID_SIZE - 1 - p.bots.length);
+/** Héros du raid qui n'est ni le champion ni un bot possédé. */
+export const isRenfort = (p: Profile, k: string) => k !== p.main && !p.bots.includes(k);
+
+/** Groupe de raid valide : champion en premier, bots possédés, renforts dans la limite ; proposé d'office au premier passage. */
+export function raidGroup(p: Profile): string[] {
+  if (!p.main) return [];
+  const out = [p.main];
+  let renforts = 0;
+  for (const k of p.raidParty) {
+    if (out.length >= RAID_SIZE || out.includes(k) || !HERO_KINDS.includes(k)) continue;
+    if (isRenfort(p, k)) { if (renforts >= maxRenforts(p)) continue; renforts++; }
+    out.push(k);
+  }
+  if (p.raidParty.length) return out;
+  // groupe proposé : bots d'abord, puis renforts
+  for (const k of p.bots) if (out.length < RAID_SIZE && !out.includes(k)) out.push(k);
+  for (const k of HERO_KINDS) if (out.length < RAID_SIZE && !out.includes(k) && renforts < maxRenforts(p)) { out.push(k); renforts++; }
+  return out;
+}
+
+/** Ajoute ou retire un héros du groupe de raid (le champion reste). */
+export function toggleRaid(p: Profile, kind: string) {
+  if (kind === p.main) return;
+  const g = raidGroup(p);
+  if (g.includes(kind)) p.raidParty = g.filter(k => k !== kind);
+  else {
+    const renforts = g.filter(k => isRenfort(p, k)).length;
+    if (g.length >= RAID_SIZE || (isRenfort(p, kind) && renforts >= maxRenforts(p))) return;
+    p.raidParty = [...g, kind];
+  }
+  saveProfile(p);
+}
+
+/** Équipement et statistiques du raid : bots −10 %, renforts −20 %. */
+export function raidLoadouts(p: Profile): Record<string, HeroLoadout> {
+  const lo = loadouts(p);
+  for (const k of HERO_KINDS) if (isRenfort(p, k)) lo[k].scale = RENFORT_SCALE;
+  return lo;
+}
+
+/** Bots possédés dans le groupe de raid (entretien ; les renforts sont gratuits). */
+export const raidBots = (p: Profile) => raidGroup(p).filter(k => k !== p.main && p.bots.includes(k)).length;
+
+/** Fin d'un combat de raid : Or du boss (victoire) moins l'entretien des bots, à chaque tentative. */
+export function settleRaidBoss(p: Profile, index: number, won: boolean): GoldResult {
+  const r = pay(p, won ? RAID_REWARDS[index].gold : 0, BOT_UPKEEP.raidBoss * raidBots(p));
+  saveProfile(p);
+  return r;
+}
+
+/** Butin d'un boss du raid vaincu (objets de la classe du champion). */
+export function awardRaid(p: Profile, index: number): Item[] {
+  const loot = rollRaidLoot(index, lootCtx(p, false));
+  stash(p, loot);
+  return loot;
+}
+
+/** Raid en cours : boss courant, bilan cumulé. */
+export interface RaidRun { boss: number; wipes: number; downs: number; loot: Item[]; gains: number; upkeep: number }

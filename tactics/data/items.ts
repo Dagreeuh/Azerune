@@ -1,6 +1,7 @@
 // Équipement : objets de départ, effets épiques et légendaires, génération du butin.
 import type { Difficulty, HeroLoadout, Item, Rarity, SecStat, Slot } from '../engine/types';
 import { dungeonIlvl } from './dungeon';
+import { RAID_REWARDS } from './raid';
 import { defaultTalents } from './talents';
 
 export const SLOTS: Slot[] = ['arme', 'armure', 'bijou'];
@@ -200,6 +201,12 @@ export function rollLoot(encounterId: string, difficulty: Difficulty, ctx: LootC
   const cfg = LOOT[encounterId]?.[difficulty] ?? { ilvl: 100, count: 1 };
   const boss = encounterId === 'gardienne' && difficulty === 'heroique';
   return rollItems({ ...cfg, weights: RARITY_ROLL[difficulty], legendary: boss, guarantee: ctx.firstHeroicBoss }, ctx, r);
+}
+
+/** Butin d'un boss du raid (n° 0 à 2) : rareté de l'Héroïque, légendaire possible sur le dernier. */
+export function rollRaidLoot(index: number, ctx: LootContext, r: () => number = Math.random): Item[] {
+  const rw = RAID_REWARDS[index];
+  return rollItems({ ilvl: rw.ilvl, count: rw.count, weights: RARITY_ROLL.heroique, legendary: rw.legendary > 0, guarantee: false }, ctx, r);
 }
 
 /** Butin de fin de Mythique+ : 2 objets, +1 dans les temps ; meilleure rareté avec le niveau de clé. */

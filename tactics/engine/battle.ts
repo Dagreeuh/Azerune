@@ -17,7 +17,11 @@ export const DIFFICULTY: Record<Difficulty, { name: string; enemy: number }> = {
 
 const TIER_RANK: Record<Tier, number> = { R: 0, N: 1, L: 2 };
 /** Origine des dégâts « hors capacité » pour le compteur. */
-const KIND_CAUSE: Record<string, string> = { fire: 'feu', bleed: 'saignement', frost: 'grele', sanction: 'sanction', riposte: 'riposte', thorns: 'ronces' };
+const KIND_CAUSE: Record<string, string> = { fire: 'feu', bleed: 'saignement', frost: 'grele', sanction: 'sanction', riposte: 'riposte', thorns: 'ronces', isolement: 'isolement' };
+/** Soufflets de la Forgeronne / de l'Avatar : un tous les N tours du boss. */
+const SOUFFLET_EVERY: Record<string, number> = { forgeronne: 4, avatar: 6 };
+/** Avatar : Effondrement forcé sous ces seuils de PV. */
+const COLLAPSE_AT = [0.6, 0.3];
 const INTERRUPTS = ['heurtInterruptif', 'coupSec', 'dissipation', 'cisaille'];
 /** Distance « en carré » (diagonales comprises), pour les auras des totems. */
 const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -111,7 +115,7 @@ export class Battle {
       abilities: [...t.abilities], reactions: [...(t.reactions ?? [])], cooldowns: {}, statuses: [],
       nextAt: nextAt ?? t.initiative + this.s.units.length * 0.01, armed: null, cast: null,
       state: 'alive', downedTurns: 0, intent: null,
-      rupture: t.boss ? { cur: 0, max: 100 } : undefined, boss: t.boss, ai: t.ai, aiState: {},
+      rupture: t.boss ? { cur: 0, max: t.ruptureMax ?? 100 } : undefined, boss: t.boss, ai: t.ai, aiState: {},
       moved: false, actions: 0, usedTier: null, momentumUsed: false, sanctioned: false, turnCount: 0,
       talents, perks: (loadout?.items ?? []).map(i => i.perk).filter((p): p is string => !!p),
     };
@@ -309,7 +313,9 @@ export class Battle {
     }
     if (this.s.outcome !== 'ongoing') return false;
 
-    if (u.boss && u.turnCount >= 18 && !this.has(u, 'enrage')) {
+    if (u.boss) this.raidBossTurn(u);
+    if (this.s.outcome !== 'ongoing') return false;
+    if (u.boss && u.turnCount >= (TEMPLATES[u.kind].enrageAt ?? 18) && !this.has(u, 'enrage')) {
       this.addStatus(u, 'enrage', 999);
       this.emit({ t: 'enrage', unitId: u.id });
     }
@@ -335,6 +341,15 @@ export class Battle {
     const still = !u.moved || (this.tal(u, 'espritVif') && (u.aiState.moveLen ?? 0) <= 1 && !u.aiState.blinked);
     if (u.state === 'alive' && u.resource?.kind === 'concentration' && still) this.gainResource(u, 1);
     u.aiState.blinked = 0;
+    const mark = this.status(u, 'isolement');
+    if (mark && u.state === 'alive') {
+      this.removeStatus(u, 'isolement');
+      const src = this.unit(mark.sourceId);
+      if (src && src.state === 'alive') {
+        this.label(u, 'Isolement !');
+        for (const o of this.heroes()) if (o.id !== u.id && dist(o.pos, u.pos) <= 2) this.hit(src, o, K.isolement, { noCrit: true, kind: 'isolement' });
+      }
+    }
     for (const st of [...u.statuses]) {
       if (st.id === 'garde' || st.id === 'grace' || st.id === 'regen') continue;
       st.turns--;
@@ -464,7 +479,7 @@ export class Battle {
         && (id === 'reflux' ? !!o.totem && o.ownerId === u.id : !o.totem)).map(o => o.pos);
       case 'allyOrSelf': return s.units.filter(o => o.state === 'alive' && o.team === u.team && !((id === 'ordreGarde' || DRUID_HEALS.includes(id)) && o.pet) && !o.totem
         && (id !== 'eclosion' || this.has(o, 'regen')) && (o.id === u.id ? true : inRange(o.pos))).map(o => (o.id === u.id ? from : o.pos));
-      case 'downedAlly': return s.units.filter(o => o.state === 'downed' && o.team === u.team && dist(from, o.pos) <= d.range).map(o => o.pos);
+      case 'downedAlly': return s.revivesLeft === 0 ? [] : s.units.filter(o => o.state === 'downed' && o.team === u.team && dist(from, o.pos) <= d.range).map(o => o.pos);
       case 'cell':
       case 'emptyCell': {
         const out: Pos[] = [];
@@ -589,6 +604,8 @@ export class Battle {
       const cells = d.area === 'cells' ? this.embraseCells() : areaCells(this.s, d.area, target, u.pos);
       u.cast = { abilityId: d.id, turnsLeft: d.cast, cells, targetId: tu?.id };
       this.emit({ t: 'castStart', unitId: u.id, abilityId: d.id, cells, turns: d.cast, targetId: tu?.id });
+      if (d.id === 'chaineBrulante' && tu) this.addStatus(tu, 'chaine', 2, { sourceId: u.id });
+      if (d.id === 'effondrement') u.aiState.collapse = 0;
       if (u.team === 'enemy') this.onCastStart(u);
       return;
     }
@@ -826,12 +843,14 @@ export class Battle {
         const dn = this.s.units.find(o => o.state === 'downed' && eq(o.pos, target));
         if (dn) {
           dn.state = 'alive'; dn.downedTurns = 0; dn.hp = Math.round(dn.maxHp * K.reviveHp);
+          if (this.s.revivesLeft !== undefined) this.s.revivesLeft--;
           this.emit({ t: 'revive', unitId: dn.id, hp: dn.hp });
         }
       } break;
 
       // Ennemis
       case 'coup': case 'coupLourd': case 'dague': case 'frappeBoss': case 'traitCendre':
+      case 'frappeGeolier': case 'marteau': case 'frappeAvatar':
         if (t) this.enemyAttack(u, d, t, K[d.id as 'coup']);
         break;
       case 'voile': if (t) this.shield(u, t, K.voile * P); break;
@@ -847,6 +866,21 @@ export class Battle {
         this.addZone('fire', cells, 200, K.feuAuSol, u);
         break;
       case 'eruption': for (const h of this.alive('hero')) this.areaHit(u, h, d, K.eruption); break;
+      // Raid
+      case 'chaineBrulante': {
+        if (t) this.removeStatus(t, 'chaine');
+        const hs = this.heroesIn(cells).filter(h => !h.totem);
+        for (const h of hs) this.areaHit(u, h, d, K.chaineBrulante / hs.length);
+      } break;
+      case 'marqueIsolement':
+        if (t && t.team === 'hero') { this.addStatus(t, 'isolement', 2, { sourceId: u.id }); this.label(t, 'Marqué !'); }
+        break;
+      case 'escarbilles': for (const h of this.heroesIn(cells)) this.areaHit(u, h, d, K.escarbilles); break;
+      case 'pouls': {
+        const n = u.aiState.pouls = (u.aiState.pouls ?? 0) + 1;
+        for (const h of this.alive('hero')) this.areaHit(u, h, d, K.pouls * (1 + K.poulsHausse * (n - 1)));
+      } break;
+      case 'effondrement': for (const h of this.alive('hero')) this.areaHit(u, h, d, K.effondrement); break;
     }
   }
 
@@ -1210,6 +1244,8 @@ export class Battle {
       d *= 1 + src.versa / 200;
       if (this.has(src, 'affaibli')) d *= 0.7;
       if (this.has(src, 'enrage')) d *= 1.5;
+      const at = this.status(src, 'attise');
+      if (at) d *= 1 + K.attise * (at.stacks ?? 1);
       if (crit) d *= 1.5 + src.crit / 100;
     }
     if (this.has(tgt, 'vulnerable')) d *= 1.5;
@@ -1281,7 +1317,15 @@ export class Battle {
     if (tgt.resource?.kind === 'rage' && src && src.team !== tgt.team && (o.melee || !this.tal(tgt, 'colereContenue'))) this.gainResource(tgt, 1);
     if (tgt.hp <= 0) this.onZero(tgt);
     else {
-      if (tgt.boss && !tgt.aiState.summoned && tgt.hp <= tgt.maxHp / 2) this.summonAdds(tgt);
+      if (tgt.kind === 'gardienne' && !tgt.aiState.summoned && tgt.hp <= tgt.maxHp / 2) this.summonAdds(tgt);
+      if (tgt.kind === 'avatar') {
+        const due = COLLAPSE_AT.filter(f => tgt.hp <= tgt.maxHp * f).length;
+        if (due > (tgt.aiState.collapses ?? 0)) {
+          tgt.aiState.collapses = due;
+          tgt.aiState.collapse = 1;
+          if (!tgt.cast) planIntent(this, tgt);
+        }
+      }
       if (tgt.team === 'hero' && !tgt.pet && tgt.hp < tgt.maxHp * 0.3) {
         this.lowHpReaction(tgt);
         if (this.perk(tgt, 'coeurBraise') && !tgt.aiState.braise && tgt.state === 'alive') {
@@ -1357,7 +1401,8 @@ export class Battle {
   private rebirth(u: Unit) {
     const r = REACTIONS.renaissance;
     const dr = this.heroes().find(h => h.armed === r.id && h.id !== u.id && !h.aiState.renaissance && !this.has(h, 'gele') && dist(h.pos, u.pos) <= r.range);
-    if (!dr) return;
+    if (!dr || this.s.revivesLeft === 0) return;
+    if (this.s.revivesLeft !== undefined) this.s.revivesLeft--;
     dr.armed = null;
     dr.aiState.renaissance = 1;
     this.emit({ t: 'reaction', unitId: dr.id, reactionId: r.id, targetId: u.id });
@@ -1368,6 +1413,7 @@ export class Battle {
 
   /** Affixes déclenchés par la mort d'un ennemi. */
   private onEnemyDeath(u: Unit) {
+    if (u.boss) for (const o of this.alive('enemy')) if (o.kind === 'soufflet') this.despawn(o);
     if (this.affix('exaltation')) {
       for (const e of this.alive('enemy')) {
         if (dist(e.pos, u.pos) > 3) continue;
@@ -1381,6 +1427,27 @@ export class Battle {
       const cells = areaCells(this.s, 'cross', u.pos, u.pos).filter(c => !isBlocked(this.s, c));
       this.addZone('fire', cells, 200, K.feuAuSol, u);
     }
+  }
+
+  /** Raid : Soufflets (Forgeronne, Avatar) et cumuls d'Attisée. */
+  private raidBossTurn(u: Unit) {
+    const every = SOUFFLET_EVERY[u.kind];
+    if (!every) return;
+    if (u.turnCount % every === 0) {
+      const pts = [...((this.s as BattleState & { summonPoints?: Pos[] }).summonPoints ?? [])].sort((a, c) => dist(c, u.pos) - dist(a, u.pos));
+      // point libre le plus éloigné du boss, sinon une case voisine
+      const cands = [...pts.filter(p => !unitAt(this.s, p)), ...pts.map(p => this.freeAdjacent(p, p)).filter((p): p is Pos => !!p)];
+      for (const free of cands) {
+        const sf = this.spawn('soufflet', free, `soufflet-${++this.s.seq}`, Infinity);
+        this.emit({ t: 'summon', unitId: sf.id });
+        this.label(sf, 'Soufflet !');
+        break;
+      }
+    }
+    const live = this.alive('enemy').some(o => o.kind === 'soufflet');
+    const st = this.status(u, 'attise');
+    if (live) this.addStatus(u, 'attise', 999, { stacks: (st?.stacks ?? 0) + 1 });
+    else if (st) this.removeStatus(u, 'attise');
   }
 
   private summonAdds(boss: Unit) {
