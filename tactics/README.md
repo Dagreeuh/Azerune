@@ -14,11 +14,11 @@ Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?com
 
 Compteur de dégâts à droite (Dégâts / Soins / Subis ; clic sur un héros pour le détail par capacité).
 
-Groupe : choisir 4 héros dans le menu (Guerrier, Prêtre, Voleur, Mage, Chasseur et son Fauve, Chaman et ses totems, Druide).
+Champion et bots : au premier lancement, on choisit son **champion principal** (Guerrier, Prêtre, Voleur, Mage, Chasseur et son Fauve, Chaman et ses totems, Druide) puis **3 bots offerts**. Les autres bots s'achètent avec l'**Or** (bouton « Recruter » du menu) ; le groupe compte 4 héros, le champion toujours compris.
 
 Mythique+ : carte **Bastion des Cendres** du menu (3 salles à la suite, limite de tours, affixes ; la clé monte ou descend selon le temps).
 
-Talents, équipement et sac : bouton **Champions** du menu. Chaque victoire donne du butin ; le profil est conservé dans le navigateur (`localStorage`).
+Talents, équipement, sac et revente : bouton **Champions** du menu. Chaque victoire donne de l'Or (moins l'entretien des bots) et du butin réservé au champion ; le profil est conservé dans le navigateur (`localStorage`).
 
 ## Commandes
 
@@ -35,7 +35,7 @@ Talents, équipement et sac : bouton **Champions** du menu. Chaque victoire donn
 
 ```bash
 npm test                          # tests du moteur
-npm run sim -- gardienne 50 heroique a guerrier,pretre,chasseur,mage   # simulateur : rencontre, nombre, difficulté, talents (none|a|b|each), groupe
+npm run sim -- gardienne 50 heroique a guerrier,pretre,chasseur,mage voleur   # simulateur : rencontre, nombre, difficulté, talents (none|a|b|each), groupe, champion (facultatif : les autres jouent en bots)
 npm run mythic -- 2 8 garnison   # Mythique+ simulé : niveau, nombre de clés, affixes
 npm run build                     # build de production dans dist/
 ```

@@ -95,15 +95,17 @@ export class Battle {
 
   spawn(kind: string, pos: Pos, id: string, nextAt?: number, loadout?: HeroLoadout): Unit {
     const t = TEMPLATES[kind];
-    const f = t.team === 'enemy' ? DIFFICULTY[this.s.difficulty].enemy * this.affixScale(!!t.boss) : 1;
+    const f = t.team === 'enemy' ? DIFFICULTY[this.s.difficulty].enemy * this.affixScale(!!t.boss) : loadout?.scale ?? 1;
     const scale = (v: number) => Math.round(v * f);
     const g = gearTotals(loadout?.items ?? []);
     const talents = [...(loadout?.talents ?? [])];
-    const hp = scale(t.hp) + g.hp;
+    const bot = loadout?.scale ?? 1;
+    const hp = scale(t.hp + g.hp);
     const u: Unit = {
       id, name: t.name, team: t.team, kind, role: t.role, pos: { ...pos },
-      hp, maxHp: hp, power: scale(t.power) + g.power, armor: Math.max(t.armor, g.armor), move: t.move,
-      crit: (t.crit ?? 0) + g.crit, haste: (t.haste ?? 0) + g.haste, mastery: (t.mastery ?? 0) + g.mastery, versa: (t.versa ?? 0) + g.versa,
+      hp, maxHp: hp, power: scale(t.power + g.power), armor: Math.max(t.armor, g.armor), move: t.move,
+      crit: Math.round(((t.crit ?? 0) + g.crit) * bot), haste: Math.round(((t.haste ?? 0) + g.haste) * bot),
+      mastery: Math.round(((t.mastery ?? 0) + g.mastery) * bot), versa: Math.round(((t.versa ?? 0) + g.versa) * bot),
       speed: (t.speed ?? 1) / (t.team === 'enemy' && this.affix('ferveur') ? 1.15 : 1),
       resource: t.resource ? { kind: t.resource.kind, cur: t.resource.start, max: talents.reduce((m, id) => RESOURCE_MAX[id] ?? m, t.resource.max) } : undefined,
       abilities: [...t.abilities], reactions: [...(t.reactions ?? [])], cooldowns: {}, statuses: [],

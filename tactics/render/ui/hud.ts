@@ -8,7 +8,8 @@ import { STATUS_INFO } from '../../data/statuses';
 import type { Battle } from '../../engine/battle';
 import { DIFFICULTY } from '../../engine/battle';
 import type { BattleEvent, Difficulty, Item, SecStat, Unit } from '../../engine/types';
-import { HERO_KINDS, PARTY_SIZE, toggleParty, type KeyResult, type KeyRun, type Profile, chooseTalent, discard, equip, equippedItems, isEquipped, resetProfile } from '../profile';
+import { HERO_KINDS, PARTY_SIZE, buyBot, canBuyBot, chooseMain, heroItems, sell, sellPrice, toggleParty, type GoldResult, type KeyResult, type KeyRun, type Profile, chooseTalent, equip, equippedItems, isEquipped, resetProfile } from '../profile';
+import { BOT_PRICE, BOT_UPKEEP } from '../../data/economy';
 import { MODE_NAME, Meter, type MeterMode, sourceName } from '../meter';
 import { PORTRAITS } from '../sprites';
 
@@ -30,6 +31,9 @@ const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b0
 /** Couleur de classe des barres du compteur. */
 const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8', chasseur: '#a3e635', chaman: '#2dd4bf', druide: '#f59e0b' };
 const fmt = (n: number) => n.toLocaleString('fr-FR');
+const ROLE_NAME: Record<string, string> = { tank: 'Tank', healer: 'Soigneur', melee: 'Mêlée', ranged: 'Distance' };
+const roleName = (k: string) => (k === 'chasseur' ? 'Hybride distance et mêlée' : ROLE_NAME[TEMPLATES[k].role] ?? '');
+const goldTxt = (n: number) => `<b class="gold">${fmt(n)} Or</b>`;
 
 export interface HudActions {
   selectAbility(id: string): void;
@@ -247,7 +251,7 @@ export class Hud {
       return `<div class="hero-card ${cur?.id === u.id ? 'active' : ''} ${u.state} ${u.pet ? 'pet' : ''}">
         ${this.portrait(u)}
         <div class="hero-info">
-          <div class="hero-name">${esc(u.name)} <small>${SPEC[u.kind] ?? ''}</small> ${state}</div>
+          <div class="hero-name">${esc(u.name)} <small>${SPEC[u.kind] ?? ''}${!u.pet && this.profile?.main && u.kind !== this.profile.main ? ' · bot' : ''}</small> ${state}</div>
           <div class="bar hp"><div style="width:${(100 * u.hp) / u.maxHp}%"></div>${sh ? `<div class="shield" style="width:${Math.min(100, (100 * sh) / u.maxHp)}%"></div>` : ''}<span>${u.hp}/${u.maxHp}${sh ? ` ◆${sh}` : ''}</span></div>
           ${this.resourceHtml(u)}
           <div class="chips">${this.statusChips(u)}</div>
@@ -385,21 +389,26 @@ export class Hud {
   // ───────────────────────── écrans ─────────────────────────
   showMenu() {
     if (this.run && this.b?.s.outcome === 'ongoing') { this.showPause(); return; }
+    if (!this.profile.main) { this.showChampionSelect(); return; }
+    if (this.profile.freeBots > 0) { this.showRecruit(); return; }
     this.champBack = () => this.showMenu();
     const o = $('overlay');
     o.className = 'show';
     const k = this.profile.key;
     const ready = this.profile.party.length === PARTY_SIZE;
     o.innerHTML = `<div class="menu">
-      <h1>Prototype tactique</h1><div class="sub">Culte du feu — trois combats et un donjon Mythique+</div>
+      <h1>Prototype tactique</h1><div class="sub">Culte du feu — trois combats et un donjon Mythique+ · ${goldTxt(this.profile.gold)}</div>
       <div class="diff">Difficulté :
         <button class="diff-btn ${this.difficulty === 'normal' ? 'on' : ''}" data-diff="normal" data-tip="Ennemis −10 % de PV et de dégâts. Pour découvrir le jeu.">Normal</button>
         <button class="diff-btn ${this.difficulty === 'heroique' ? 'on' : ''}" data-diff="heroique" data-tip="Ennemis +14 % de PV et de dégâts. Pour les groupes rodés.">Héroïque</button>
       </div>
-      <div class="party-pick"><span>Groupe (${this.profile.party.length}/${PARTY_SIZE}) :</span>${HERO_KINDS.map(k => {
+      <div class="party-pick"><span>Groupe (${this.profile.party.length}/${PARTY_SIZE}) :</span>${[this.profile.main!, ...this.profile.bots].map(k => {
         const on = this.profile.party.includes(k);
-        return `<button class="pp ${on ? 'on' : ''}" data-party="${k}" data-tip="${esc(`<b>${TEMPLATES[k].name}</b> — ${SPEC[k]}<br>${on ? 'Clic : retirer du groupe' : 'Clic : ajouter au groupe'}`)}"><img src="${PORTRAITS[k]}" alt="">${esc(TEMPLATES[k].name)}</button>`;
-      }).join('')}${ready ? '' : '<em>Choisissez 4 héros.</em>'}</div>
+        const main = k === this.profile.main;
+        const tip = main ? `<b>${TEMPLATES[k].name}</b> — votre champion<br>Toujours dans le groupe.`
+          : `<b>${TEMPLATES[k].name}</b> — bot<br>Entretien : ${BOT_UPKEEP.combat} Or par combat, ${BOT_UPKEEP.key} par clé.<br>${on ? 'Clic : retirer du groupe' : 'Clic : ajouter au groupe'}`;
+        return `<button class="pp ${on ? 'on' : ''} ${main ? 'main' : ''}" data-party="${k}" data-tip="${esc(tip)}"><img src="${PORTRAITS[k]}" alt="">${esc(TEMPLATES[k].name)}<small>${main ? 'Champion' : 'Bot'}</small></button>`;
+      }).join('')}<button class="pp recruit" data-recruit="1" data-tip="Acheter un bot d’une autre classe (${BOT_PRICE} Or)">＋ Recruter</button>${ready ? '' : '<em>Il faut 4 héros : recrutez un bot.</em>'}</div>
       <div class="cards ${ready ? '' : 'locked'}">${Object.values(ENCOUNTERS).map(e => `<button class="card" data-enc="${e.id}"><b>${esc(e.name)}</b><span>${esc(e.subtitle)}</span></button>`).join('')}</div>
       <div class="key-card ${ready ? '' : 'locked'}">
         <div class="key-card-head"><b>Mythique+ — ${esc(DUNGEON.name)} <span class="key-lvl">+${k.level}</span></b>
@@ -409,7 +418,7 @@ export class Hud {
       </div>
       <button class="champ-link" data-champ="1">
         <span class="champ-link-title">Champions — talents et équipement</span>
-        <span class="champ-link-heroes">${HERO_KINDS.map(k => `<span><img src="${PORTRAITS[k]}" alt="">niv. ${avgIlvl(equippedItems(this.profile, k))}</span>`).join('')}</span>
+        <span class="champ-link-heroes">${[this.profile.main!, ...this.profile.bots].map(k => `<span><img src="${PORTRAITS[k]}" alt="">niv. ${avgIlvl(heroItems(this.profile, k))}</span>`).join('')}</span>
       </button>
       <div class="rules">
         <h3>Comment jouer</h3>
@@ -428,8 +437,69 @@ export class Hud {
     o.querySelectorAll<HTMLElement>('[data-enc]').forEach(el => el.onclick = () => ready && this.act.startEncounter(el.dataset.enc!));
     o.querySelectorAll<HTMLElement>('[data-party]').forEach(el => el.onclick = () => { toggleParty(this.profile, el.dataset.party!); $('tooltip').style.display = 'none'; this.showMenu(); });
     o.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { this.difficulty = el.dataset.diff as Difficulty; this.showMenu(); });
-    o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions();
+    o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions(this.profile.main!);
+    o.querySelector<HTMLElement>('[data-recruit]')!.onclick = () => this.showRecruit();
     o.querySelector<HTMLElement>('[data-key]')!.onclick = () => ready && this.act.startKey();
+  }
+
+  // ───────────────────────── champion principal et bots ─────────────────────────
+  /** Choix (ou changement) du champion principal. */
+  showChampionSelect() {
+    const p = this.profile;
+    const o = $('overlay');
+    o.className = 'show';
+    const change = !!p.main;
+    o.innerHTML = `<div class="menu champ">
+      <h1>${change ? 'Changer de champion' : 'Votre champion'}</h1>
+      <div class="sub">${change
+        ? 'Le nouveau champion repart avec l’équipement de départ : les objets de l’ancienne et de la nouvelle classe sont perdus. L’Or, les bots et le record Mythique+ sont conservés. Si la classe choisie était un bot, votre ancien champion prend sa place.'
+        : 'Choisissez la classe que vous ferez progresser : le butin lui est réservé. Les autres places du groupe sont tenues par des bots.'}</div>
+      <div class="class-grid">${HERO_KINDS.map(k => `<button class="class-pick ${k === p.main ? 'on' : ''}" data-main="${k}" ${k === p.main ? 'disabled' : ''}>
+        <img src="${PORTRAITS[k]}" alt=""><b>${esc(TEMPLATES[k].name)}</b><span>${SPEC[k]} · ${roleName(k)}</span>
+        ${p.bots.includes(k) ? '<small>Bot de votre roster</small>' : k === p.main ? '<small>Champion actuel</small>' : ''}</button>`).join('')}</div>
+      ${change ? '<div class="cards"><button class="card" data-back="1"><b>Retour</b></button></div>' : ''}
+    </div>`;
+    o.querySelectorAll<HTMLElement>('[data-main]').forEach(el => el.onclick = () => {
+      const k = el.dataset.main!;
+      if (change && !confirm(`Prendre le ${TEMPLATES[k].name} comme champion ? L’équipement repart du niveau de départ.`)) return;
+      chooseMain(p, k);
+      this.champKind = k;
+      this.showMenu();
+    });
+    o.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => this.showChampions(p.main!));
+  }
+
+  /** Recrutement : bots offerts au départ, puis achat avec l'Or. */
+  showRecruit() {
+    const p = this.profile;
+    const o = $('overlay');
+    o.className = 'show';
+    const free = p.freeBots > 0;
+    o.innerHTML = `<div class="menu champ">
+      <h1>Recrutement</h1>
+      <div class="sub">${free
+        ? `Choisissez encore <b>${p.freeBots} bot${p.freeBots > 1 ? 's' : ''} offert${p.freeBots > 1 ? 's' : ''}</b> pour compléter votre groupe.`
+        : `Un bot coûte ${BOT_PRICE} Or, puis ${BOT_UPKEEP.combat} Or par combat et ${BOT_UPKEEP.key} par clé. Vous avez ${goldTxt(p.gold)}.`}
+        Ses statistiques suivent le niveau d’objet de votre champion (−10 %) ; vous choisissez ses talents.</div>
+      <div class="class-grid">${HERO_KINDS.filter(k => k !== p.main).map(k => {
+        const owned = p.bots.includes(k);
+        const can = canBuyBot(p, k);
+        return `<button class="class-pick ${owned ? 'on' : ''}" data-buy="${k}" ${owned || !can ? 'disabled' : ''}>
+          <img src="${PORTRAITS[k]}" alt=""><b>${esc(TEMPLATES[k].name)}</b><span>${SPEC[k]} · ${roleName(k)}</span>
+          <small>${owned ? 'Dans votre roster' : free ? 'Offert' : `${BOT_PRICE} Or`}</small></button>`;
+      }).join('')}</div>
+      ${free ? '' : '<div class="cards"><button class="card" data-back="1"><b>Retour</b></button></div>'}
+    </div>`;
+    o.querySelectorAll<HTMLElement>('[data-buy]').forEach(el => el.onclick = () => {
+      if (!buyBot(p, el.dataset.buy!)) return;
+      $('tooltip').style.display = 'none';
+      if (free && p.freeBots === 0) this.showMenu(); else this.showRecruit();
+    });
+    o.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => this.showMenu());
+  }
+
+  private goldLine(g: GoldResult): string {
+    return `<div class="gold-line">+${fmt(g.gains)} Or${g.upkeep ? ` · entretien des bots −${fmt(g.upkeep)}` : ''} → ${goldTxt(g.gold)}</div>`;
   }
 
   // ───────────────────────── Mythique+ : écrans ─────────────────────────
@@ -493,6 +563,7 @@ export class Hud {
       <div class="sub">${esc(DUNGEON.name)} +${r.level} terminé en ${r.turns.toFixed(1)} tours (limite ${DUNGEON.limit}) · ${r.downs} à terre · ${r.wipes} échec${r.wipes > 1 ? 's' : ''}.<br>
         ${change} : <b class="key-lvl">+${res.from}</b> → <b class="key-lvl">+${res.to}</b>, nouveaux affixes : ${this.profile.key.affixes.map(a => AFFIXES[a].name).join(', ')}.</div>
       ${this.timerBar(r.turns)}
+      ${this.goldLine(res.gold)}
       ${this.meterSummary()}
       <h3 class="loot-title">Butin</h3><div class="loot">${res.loot.map(it => this.itemCard(it, ` · pour ${esc(TEMPLATES[it.cls].name)}`)).join('')}</div>
       <div class="cards"><button class="card" data-key="1"><b>Lancer la clé +${res.to}</b></button><button class="card" data-champ="1"><b>Champions</b><span>Équiper le butin</span></button><button class="card" data-menu="1"><b>Menu</b></button></div></div>`;
@@ -502,10 +573,11 @@ export class Hud {
   }
 
   // ───────────────────────── champions : talents et équipement ─────────────────────────
-  private heroStats(kind: string, items: Item[]) {
+  private heroStats(kind: string, items: Item[], f = 1) {
     const t = TEMPLATES[kind];
     const g = gearTotals(items);
-    return { hp: t.hp + g.hp, power: t.power + g.power, armor: Math.max(t.armor, g.armor), crit: g.crit, haste: g.haste, mastery: g.mastery, versa: g.versa };
+    const r = (v: number) => Math.round(v * f);
+    return { hp: r(t.hp + g.hp), power: r(t.power + g.power), armor: Math.max(t.armor, g.armor), crit: r(g.crit), haste: r(g.haste), mastery: r(g.mastery), versa: r(g.versa) };
   }
 
   private itemLines(it: Item): string {
@@ -537,22 +609,26 @@ export class Hud {
   }
 
   showChampions(kind = this.champKind) {
-    this.champKind = kind;
     const p = this.profile;
+    if (kind !== p.main && !p.bots.includes(kind)) kind = p.main!;
+    this.champKind = kind;
+    const isMain = kind === p.main;
     const o = $('overlay');
     o.className = 'show';
-    const eq = equippedItems(p, kind);
-    const st = this.heroStats(kind, eq);
+    const eq = heroItems(p, kind);
+    const st = this.heroStats(kind, eq, isMain ? 1 : 0.9);
     const stat = (label: string, v: string | number, tip: string) => `<div class="st" data-tip="${esc(tip)}"><span>${label}</span><b>${v}</b></div>`;
-    const bag = p.items.filter(i => i.cls === kind && !isEquipped(p, i)).sort((a, b) => b.ilvl - a.ilvl);
+    const bag = isMain ? p.items.filter(i => i.cls === kind && !isEquipped(p, i)).sort((a, b) => b.ilvl - a.ilvl) : [];
+    const others = isMain ? p.items.filter(i => i.cls !== kind) : [];
+    const sellBtn = (it: Item) => `<button class="btn-x" data-sell="${it.uid}" data-tip="Vendre : +${sellPrice(it)} Or">${sellPrice(it)} Or</button>`;
     const talents = TALENTS[kind].map((rank, ri) => `<div class="tal-rank"><div class="tal-label">Rang ${ri + 1} — ${['Ressource', 'Contrôle ou protection', 'Cible unique ou groupe'][ri]}</div>${rank.map(t => {
       const on = p.talents[kind][ri] === t.id;
       return `<button class="tal ${on ? 'on' : ''}" data-tal="${ri}:${t.id}"><b>${esc(t.name)}</b>${this.talentDesc(t.desc)}<em>Modifie : ${esc(ABILITIES[t.ability]?.name ?? REACTIONS[t.ability]?.name ?? '')}</em></button>`;
     }).join('')}</div>`).join('');
     o.innerHTML = `<div class="menu champ">
       <h1>Champions</h1>
-      <div class="sub">Talents modifiables à volonté hors combat. Le butin des victoires arrive dans le sac.</div>
-      <div class="champ-tabs">${HERO_KINDS.map(k => `<button class="champ-tab ${k === kind ? 'on' : ''}" data-kind="${k}"><img src="${PORTRAITS[k]}" alt=""><span>${esc(TEMPLATES[k].name)}<small>niv. ${avgIlvl(equippedItems(p, k))}</small></span></button>`).join('')}</div>
+      <div class="sub">Talents modifiables à volonté hors combat. Le butin des victoires, réservé à votre champion, arrive dans le sac. ${goldTxt(p.gold)}</div>
+      <div class="champ-tabs">${[p.main!, ...p.bots].map(k => `<button class="champ-tab ${k === kind ? 'on' : ''}" data-kind="${k}"><img src="${PORTRAITS[k]}" alt=""><span>${esc(TEMPLATES[k].name)}<small>${k === p.main ? 'Champion' : 'Bot'} · niv. ${avgIlvl(heroItems(p, k))}</small></span></button>`).join('')}</div>
       <div class="champ-body">
         <div class="champ-col">
           <h3>Statistiques</h3>
@@ -566,14 +642,16 @@ export class Hud {
             ${stat('Polyvalence', st.versa, 'Augmente dégâts et soins, réduit les dégâts subis')}
           </div>
           <h3>Équipement</h3>
-          ${SLOTS.map(sl => { const it = eq.find(i => i.slot === sl); return it ? this.itemCard(it) : `<div class="item empty">${SLOT_NAME[sl]} : vide</div>`; }).join('')}
+          ${isMain ? SLOTS.map(sl => { const it = eq.find(i => i.slot === sl); return it ? this.itemCard(it) : `<div class="item empty">${SLOT_NAME[sl]} : vide</div>`; }).join('')
+    : `<div class="item empty">Bot : équipement standard calé sur votre champion (niv. ${avgIlvl(eq)}), statistiques −10 %. Rien à gérer.</div>`}
         </div>
         <div class="champ-col"><h3>Talents</h3>${talents}</div>
-        <div class="champ-col"><h3>Sac (${bag.length})</h3>
-          <div class="bag">${bag.length ? bag.map(it => `<div class="bag-row" data-tip="${esc(this.compare(it))}">${this.itemCard(it)}<div class="bag-btns"><button class="btn-eq" data-eq="${it.uid}">Équiper</button><button class="btn-x" data-x="${it.uid}" data-tip="Jeter">✕</button></div></div>`).join('') : '<div class="empty-bag">Remportez des combats pour obtenir du butin.</div>'}</div>
-        </div>
+        ${isMain ? `<div class="champ-col"><h3>Sac (${bag.length})</h3>
+          <div class="bag">${bag.length ? bag.map(it => `<div class="bag-row" data-tip="${esc(this.compare(it))}">${this.itemCard(it)}<div class="bag-btns"><button class="btn-eq" data-eq="${it.uid}">Équiper</button>${sellBtn(it)}</div></div>`).join('') : '<div class="empty-bag">Remportez des combats pour obtenir du butin.</div>'}</div>
+          ${others.length ? `<h3>Autres classes (${others.length}) — à vendre</h3><div class="bag">${others.map(it => `<div class="bag-row">${this.itemCard(it, ` · ${esc(TEMPLATES[it.cls].name)}`)}<div class="bag-btns">${sellBtn(it)}</div></div>`).join('')}</div>` : ''}
+        </div>` : ''}
       </div>
-      <div class="cards"><button class="card" data-back="1"><b>Retour</b></button><button class="card small-card" data-reset="1"><span>Réinitialiser le profil</span></button></div>
+      <div class="cards"><button class="card" data-back="1"><b>Retour</b></button><button class="card small-card" data-switch="1"><span>Changer de champion</span></button><button class="card small-card" data-reset="1"><span>Réinitialiser le profil</span></button></div>
     </div>`;
     o.querySelectorAll<HTMLElement>('[data-kind]').forEach(el => el.onclick = () => this.showChampions(el.dataset.kind!));
     o.querySelectorAll<HTMLElement>('[data-tal]').forEach(el => el.onclick = () => {
@@ -582,14 +660,15 @@ export class Hud {
       this.showChampions(kind);
     });
     o.querySelectorAll<HTMLElement>('[data-eq]').forEach(el => el.onclick = () => { equip(p, el.dataset.eq!); $('tooltip').style.display = 'none'; this.showChampions(kind); });
-    o.querySelectorAll<HTMLElement>('[data-x]').forEach(el => el.onclick = () => { discard(p, el.dataset.x!); $('tooltip').style.display = 'none'; this.showChampions(kind); });
+    o.querySelectorAll<HTMLElement>('[data-sell]').forEach(el => el.onclick = () => { sell(p, el.dataset.sell!); $('tooltip').style.display = 'none'; this.showChampions(kind); });
+    o.querySelector<HTMLElement>('[data-switch]')!.onclick = () => (this.run ? this.toast('Impossible pendant une clé') : this.showChampionSelect());
     o.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.champBack();
     o.querySelector<HTMLElement>('[data-reset]')!.onclick = () => {
-      if (confirm('Réinitialiser talents, équipement et sac ?')) { this.profile = resetProfile(); this.showChampions(kind); }
+      if (confirm('Réinitialiser le profil (champion, bots, Or, talents, équipement et sac) ?')) { this.profile = resetProfile(); this.run = null; this.showMenu(); }
     };
   }
 
-  showEnd(outcome: 'victory' | 'defeat', loot: Item[] = []) {
+  showEnd(outcome: 'victory' | 'defeat', loot: Item[] = [], gold?: GoldResult) {
     this.champBack = () => this.showMenu();
     const o = $('overlay');
     o.className = 'show';
@@ -597,6 +676,7 @@ export class Hud {
     o.innerHTML = `<div class="menu end ${outcome}">
       <h1>${outcome === 'victory' ? 'Victoire' : 'Défaite'}</h1>
       <div class="sub">${outcome === 'victory' ? `Combat remporté en ${this.b.s.turn} tours` : 'Votre groupe est tombé. Adaptez votre stratégie'} — difficulté ${DIFFICULTY[this.b.s.difficulty].name}.</div>
+      ${gold ? this.goldLine(gold) : ''}
       ${this.meterSummary()}
       ${loot.length ? `<h3 class="loot-title">Butin</h3><div class="loot">${loot.map(it => this.itemCard(it, ` · pour ${esc(TEMPLATES[it.cls].name)}`)).join('')}</div>` : ''}
       <div class="cards"><button class="card" data-enc="${id}"><b>Rejouer</b></button>${loot.length ? '<button class="card" data-champ="1"><b>Champions</b><span>Équiper le butin</span></button>' : ''}<button class="card" data-menu="1"><b>Menu</b></button></div></div>`;

@@ -90,6 +90,20 @@ export const STARTER: Record<string, Item[]> = {
   ],
 };
 
+/** Budget de statistiques d'un équipement (niveau d'objet × rareté), moyenne des pièces portées. */
+export const gearBudget = (items: Item[]) => (items.length ? items.reduce((a, i) => a + i.ilvl * RARITY[i.rarity].mult, 0) / items.length : 100);
+
+/** Équipement virtuel d'un bot : l'équipement de départ de sa classe, mis à l'échelle du budget donné. */
+export function botItems(cls: string, budget: number): Item[] {
+  const f = budget / 100;
+  return (STARTER[cls] ?? []).map(it => ({
+    ...it, uid: `bot-${cls}-${it.slot}`, ilvl: Math.round(budget),
+    power: it.power !== undefined ? Math.round(it.power * f) : undefined,
+    hp: it.hp !== undefined ? Math.round(it.hp * f) : undefined,
+    stats: Object.fromEntries(Object.entries(it.stats).map(([k, v]) => [k, Math.round((v ?? 0) * f)])),
+  }));
+}
+
 export const defaultLoadout = (cls: string): HeroLoadout => ({ talents: [], items: STARTER[cls] ?? [] });
 export const startingLoadout = (cls: string): HeroLoadout => ({ talents: defaultTalents(cls), items: STARTER[cls] ?? [] });
 

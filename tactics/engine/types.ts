@@ -140,6 +140,8 @@ export interface Item {
 export interface HeroLoadout {
   talents: string[];
   items: Item[];
+  /** Bot : multiplicateur de toutes les statistiques (PV, Puissance, secondaires). */
+  scale?: number;
 }
 
 export interface Zone {

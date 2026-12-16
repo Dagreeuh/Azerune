@@ -6,7 +6,7 @@ import { eq, unitAt } from '../engine/grid';
 import type { BattleEvent, BattleState, Pos } from '../engine/types';
 import { playHeroTurn } from '../sim/bot';
 import type { BattleScene } from './BattleScene';
-import { abandonKey, award, completeKey, loadProfile, loadouts } from './profile';
+import { PARTY_SIZE, abandonKey, award, completeKey, loadProfile, loadouts, settleCombat } from './profile';
 import { Hud } from './ui/hud';
 
 const REFRESH = new Set(['turnStart', 'damage', 'heal', 'resource', 'statusAdd', 'statusRemove', 'momentum', 'rupture', 'downed', 'revive', 'death', 'castStart', 'castResolve', 'castCancel', 'summon', 'reaction']);
@@ -45,12 +45,14 @@ export class Controller {
   private seed() { return (Date.now() % 1_000_000) + 1; }
 
   start(id: string) {
+    if (this.hud.profile.party.length !== PARTY_SIZE) { this.hud.showMenu(); return; }
     this.hud.run = null;
     this.launch(Battle.create(ENCOUNTERS[id], this.seed(), this.hud.difficulty, loadouts(this.hud.profile), undefined, this.hud.profile.party));
   }
 
   /** Lance la clé Mythique+ en poche : 3 salles à la suite. */
   startKey() {
+    if (this.hud.profile.party.length !== PARTY_SIZE) { this.hud.showMenu(); return; }
     const k = this.hud.profile.key;
     this.hud.run = { level: k.level, affixes: [...k.affixes], room: 0, turns: 0, downs: 0, wipes: 0 };
     this.startRoom();
@@ -109,7 +111,8 @@ export class Controller {
       const won = this.b.s.outcome === 'victory';
       if (this.hud.run) { this.afterRoom(won); return; }
       const loot = won ? award(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty) : [];
-      setTimeout(() => this.hud.showEnd(won ? 'victory' : 'defeat', loot), 700);
+      const gold = settleCombat(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty, won);
+      setTimeout(() => this.hud.showEnd(won ? 'victory' : 'defeat', loot, gold), 700);
       return;
     }
     if (!this.b.isHeroTurn()) return;

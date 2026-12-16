@@ -1,6 +1,7 @@
-// Profil du joueur (talents, équipement, sac), conservé dans le navigateur.
+// Profil du joueur (champion principal, bots, Or, talents, équipement, sac), conservé dans le navigateur.
 import { MIN_KEY, keyDelta, rollAffixes } from '../data/dungeon';
-import { PERKS, STARTER, rollLoot, rollMythicLoot } from '../data/items';
+import { BOT_PRICE, BOT_SCALE, BOT_UPKEEP, FREE_BOTS, GOLD_WIN, SELL_PRICE, keyGold, settle } from '../data/economy';
+import { PERKS, STARTER, botItems, gearBudget, rollLoot, rollMythicLoot } from '../data/items';
 import { TALENTS, defaultTalents } from '../data/talents';
 import type { Difficulty, HeroLoadout, Item, Slot } from '../engine/types';
 
@@ -15,25 +16,29 @@ export interface Profile {
   heroicBossWins: number;
   /** Clé Mythique+ en poche. */
   key: KeyState;
-  /** Les 4 héros du groupe. */
+  /** Les 4 héros du groupe : le champion en premier, puis des bots. */
   party: string[];
+  /** Classe du champion principal (null : à choisir). */
+  main: string | null;
+  gold: number;
+  /** Classes de bots achetées (ou offertes). */
+  bots: string[];
+  /** Bots encore offerts à choisir. */
+  freeBots: number;
 }
 
 export const PARTY_SIZE = 4;
-const DEFAULT_PARTY = ['guerrier', 'pretre', 'voleur', 'mage'];
 
 export interface KeyState { level: number; index: number; affixes: string[]; best: number }
 
 const newKey = (level: number, index: number, best: number): KeyState => ({ level, index, affixes: rollAffixes(level, index), best });
+const starterSet = (k: string) => Object.fromEntries(STARTER[k].map(i => [i.slot, i.uid])) as Record<Slot, string>;
 
 function fresh(): Profile {
-  const p: Profile = { talents: {}, equipped: {}, items: [], heroicBossWins: 0, key: newKey(MIN_KEY, 0, 0), party: [...DEFAULT_PARTY] };
-  for (const k of HERO_KINDS) {
-    p.talents[k] = defaultTalents(k);
-    p.items.push(...STARTER[k]);
-    p.equipped[k] = Object.fromEntries(STARTER[k].map(i => [i.slot, i.uid])) as Record<Slot, string>;
-  }
-  return p;
+  return {
+    talents: Object.fromEntries(HERO_KINDS.map(k => [k, defaultTalents(k)])), equipped: {}, items: [], heroicBossWins: 0,
+    key: newKey(MIN_KEY, 0, 0), party: [], main: null, gold: 0, bots: [], freeBots: FREE_BOTS,
+  };
 }
 
 export function loadProfile(): Profile {
@@ -42,14 +47,12 @@ export function loadProfile(): Profile {
     if (raw) {
       const p = JSON.parse(raw) as Profile;
       if (p.items && p.equipped && p.talents) {
-        // talents d'une ancienne version : on remet le premier choix du rang
         p.key ??= newKey(MIN_KEY, 0, 0);
-        p.party = (p.party ?? DEFAULT_PARTY).filter(k => HERO_KINDS.includes(k));
-        // classe ajoutée depuis la sauvegarde : talents et équipement de départ
-        for (const k of HERO_KINDS) if (!p.equipped[k]) {
-          p.items.push(...STARTER[k]);
-          p.equipped[k] = Object.fromEntries(STARTER[k].map(i => [i.slot, i.uid])) as Record<Slot, string>;
-        }
+        p.party = (p.party ?? []).filter(k => HERO_KINDS.includes(k));
+        // sauvegarde d'avant le champion principal : il reste à le choisir
+        if (p.main === undefined) { p.main = null; p.gold = 0; p.bots = []; p.freeBots = FREE_BOTS; }
+        p.bots = p.bots.filter(k => HERO_KINDS.includes(k));
+        // talents d'une ancienne version : on remet le premier choix du rang
         for (const k of HERO_KINDS) p.talents[k] = TALENTS[k].map((rank, i) => (rank.some(t => t.id === p.talents[k]?.[i]) ? p.talents[k][i] : rank[0].id));
         return p;
       }
@@ -73,14 +76,71 @@ export const equippedItems = (p: Profile, kind: string): Item[] =>
   Object.values(p.equipped[kind] ?? {}).map(uid => itemById(p, uid)).filter((i): i is Item => !!i);
 export const isEquipped = (p: Profile, it: Item) => p.equipped[it.cls]?.[it.slot] === it.uid;
 
+/** Budget de statistiques des bots : celui de l'équipement du champion. */
+export const botBudget = (p: Profile) => gearBudget(p.main ? equippedItems(p, p.main) : []);
+
+/** Équipement affiché et porté par un héros : celui du champion, ou l'équipement virtuel d'un bot. */
+export const heroItems = (p: Profile, kind: string): Item[] => (kind === p.main ? equippedItems(p, kind) : botItems(kind, botBudget(p)));
+
 export function loadouts(p: Profile): Record<string, HeroLoadout> {
-  return Object.fromEntries(HERO_KINDS.map(k => [k, { talents: [...p.talents[k]], items: equippedItems(p, k) }]));
+  return Object.fromEntries(HERO_KINDS.map(k => [k, k === p.main
+    ? { talents: [...p.talents[k]], items: equippedItems(p, k) }
+    : { talents: [...p.talents[k]], items: heroItems(p, k), scale: BOT_SCALE }]));
 }
 
-/** Ajoute ou retire un héros du groupe (4 au maximum). */
+/** Bots du groupe (entretien). */
+export const partyBots = (p: Profile) => p.party.filter(k => k !== p.main).length;
+
+/**
+ * Choisit (ou change) le champion principal. Au premier choix d'une ancienne sauvegarde, le champion garde
+ * son équipement et les autres classes du groupe deviennent des bots offerts. Un changement remet l'équipement
+ * au niveau de départ ; l'Or, les bots et le record Mythique+ sont conservés. Si la nouvelle classe était un bot,
+ * l'ancien champion prend sa place parmi les bots.
+ */
+export function chooseMain(p: Profile, kind: string) {
+  if (p.main === kind) return;
+  const old = p.main;
+  if (old === null) {
+    const legacy = p.party.filter(k => k !== kind && !p.bots.includes(k)).slice(0, Math.max(0, p.freeBots));
+    p.bots.push(...legacy);
+    p.freeBots -= legacy.length;
+    if (!p.equipped[kind] || !equippedItems(p, kind).length) p.equipped[kind] = starterSet(kind);
+  } else {
+    if (p.bots.includes(kind)) p.bots = [...p.bots.filter(k => k !== kind), old];
+    p.items = p.items.filter(i => i.cls !== old && i.cls !== kind);
+    delete p.equipped[old];
+    p.equipped[kind] = starterSet(kind);
+  }
+  p.bots = p.bots.filter(k => k !== kind);
+  // l'équipement des autres classes ne sert plus : seul celui du champion est gardé
+  for (const k of Object.keys(p.equipped)) if (k !== kind) delete p.equipped[k];
+  p.items = p.items.filter(i => !i.uid.startsWith('start-') || i.cls === kind);
+  for (const it of STARTER[kind]) if (!itemById(p, it.uid)) p.items.push(it);
+  p.main = kind;
+  p.party = [kind, ...p.party.filter(k => p.bots.includes(k))].slice(0, PARTY_SIZE);
+  for (const b of p.bots) if (p.party.length < PARTY_SIZE && !p.party.includes(b)) p.party.push(b);
+  saveProfile(p);
+}
+
+export const canBuyBot = (p: Profile, kind: string) =>
+  !!p.main && kind !== p.main && !p.bots.includes(kind) && (p.freeBots > 0 || p.gold >= BOT_PRICE);
+
+/** Achète (ou prend un bot offert) et l'ajoute au groupe s'il reste de la place. */
+export function buyBot(p: Profile, kind: string): boolean {
+  if (!canBuyBot(p, kind)) return false;
+  if (p.freeBots > 0) p.freeBots--;
+  else p.gold -= BOT_PRICE;
+  p.bots.push(kind);
+  if (p.party.length < PARTY_SIZE) p.party.push(kind);
+  saveProfile(p);
+  return true;
+}
+
+/** Ajoute ou retire un bot du groupe (le champion y reste toujours). */
 export function toggleParty(p: Profile, kind: string) {
+  if (kind === p.main) return;
   if (p.party.includes(kind)) p.party = p.party.filter(k => k !== kind);
-  else if (p.party.length < PARTY_SIZE) p.party.push(kind);
+  else if (p.bots.includes(kind) && p.party.length < PARTY_SIZE) p.party.push(kind);
   saveProfile(p);
 }
 
@@ -91,22 +151,43 @@ export function chooseTalent(p: Profile, kind: string, rank: number, id: string)
 
 export function equip(p: Profile, uid: string) {
   const it = itemById(p, uid);
-  if (!it) return;
+  if (!it || it.cls !== p.main) return;
   p.equipped[it.cls][it.slot] = it.uid;
   saveProfile(p);
 }
 
-export function discard(p: Profile, uid: string) {
+export const sellPrice = (it: Item) => SELL_PRICE[it.rarity];
+
+/** Revend un objet non porté. */
+export function sell(p: Profile, uid: string) {
   const it = itemById(p, uid);
   if (!it || isEquipped(p, it)) return;
   p.items = p.items.filter(i => i.uid !== uid);
+  p.gold += sellPrice(it);
   saveProfile(p);
 }
 
-/** Tire et range le butin d'une victoire. */
+/** Bilan en Or d'une sortie. */
+export interface GoldResult { gains: number; upkeep: number; gold: number }
+
+function pay(p: Profile, gains: number, upkeep: number): GoldResult {
+  p.gold = settle(p.gold, gains, upkeep);
+  return { gains, upkeep, gold: p.gold };
+}
+
+/** Fin d'un combat : Or gagné (victoire) moins l'entretien des bots. */
+export function settleCombat(p: Profile, encounterId: string, difficulty: Difficulty, won: boolean): GoldResult {
+  const r = pay(p, won ? GOLD_WIN[encounterId]?.[difficulty] ?? 0 : 0, BOT_UPKEEP.combat * partyBots(p));
+  saveProfile(p);
+  return r;
+}
+
+const lootCtx = (p: Profile, firstHeroicBoss: boolean) => ({ classes: p.main ? [p.main] : HERO_KINDS, ownedLegendaries: ownedLegendaries(p), firstHeroicBoss });
+
+/** Tire et range le butin d'une victoire (objets de la classe du champion). */
 export function award(p: Profile, encounterId: string, difficulty: Difficulty): Item[] {
   const boss = encounterId === 'gardienne' && difficulty === 'heroique';
-  const loot = rollLoot(encounterId, difficulty, { classes: HERO_KINDS, ownedLegendaries: ownedLegendaries(p), firstHeroicBoss: boss && p.heroicBossWins === 0 });
+  const loot = rollLoot(encounterId, difficulty, lootCtx(p, boss && p.heroicBossWins === 0));
   if (boss) p.heroicBossWins++;
   stash(p, loot);
   return loot;
@@ -129,22 +210,25 @@ function stash(p: Profile, loot: Item[]) {
 /** Clé en cours : niveau et affixes figés au lancement, temps cumulé des salles terminées. */
 export interface KeyRun { level: number; affixes: string[]; room: number; turns: number; downs: number; wipes: number }
 
-export interface KeyResult { inTime: boolean; delta: number; from: number; to: number; loot: Item[] }
+export interface KeyResult { inTime: boolean; delta: number; from: number; to: number; loot: Item[]; gold: GoldResult }
 
-/** Fin d'une clé terminée : butin, puis nouvelle clé (+2, +1 ou −1 selon le temps) avec de nouveaux affixes. */
+/** Fin d'une clé terminée : butin et Or, puis nouvelle clé (+2, +1 ou −1 selon le temps) avec de nouveaux affixes. */
 export function completeKey(p: Profile, turns: number, limit: number): KeyResult {
   const from = p.key.level;
   const inTime = turns <= limit;
   const delta = keyDelta(turns, limit);
-  const loot = rollMythicLoot(from, inTime, { classes: HERO_KINDS, ownedLegendaries: ownedLegendaries(p), firstHeroicBoss: false });
+  const loot = rollMythicLoot(from, inTime, lootCtx(p, false));
   const to = Math.max(MIN_KEY, from + delta);
   p.key = newKey(to, p.key.index + 1, inTime ? Math.max(p.key.best, from) : p.key.best);
+  const gold = pay(p, keyGold(from, inTime), BOT_UPKEEP.key * partyBots(p));
   stash(p, loot);
-  return { inTime, delta, from, to, loot };
+  return { inTime, delta, from, to, loot, gold };
 }
 
-/** Clé abandonnée : elle perd un niveau. */
-export function abandonKey(p: Profile) {
+/** Clé abandonnée : elle perd un niveau ; l'entretien des bots est dû. */
+export function abandonKey(p: Profile): GoldResult {
   p.key = newKey(Math.max(MIN_KEY, p.key.level - 1), p.key.index + 1, p.key.best);
+  const gold = pay(p, 0, BOT_UPKEEP.key * partyBots(p));
   saveProfile(p);
+  return gold;
 }
