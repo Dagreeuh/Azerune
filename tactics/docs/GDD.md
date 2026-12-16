@@ -89,6 +89,19 @@
   - Transfert (R, CD 3) : téléportation 3 cases ; **conserve la Concentration** (sans en gagner ce tour).
   - Réactions : Dissipation (interruption à distance, CD long) · Carapace de glace.
 
+- ✅ **Nouvelles classes** (pour le raid à 6 : 3 soigneurs et 3 attaquants au choix) : **Chaman** (soigneur), **Druide** (soigneur), **Chasseur** (DPS distance).
+
+  **Chaman des Marées** (soigneur) — *Flux (max 5) : +1 à chaque pulsation de totem.*
+  - Totems : 1 case, bloquent le passage, 3 tours, 2 au maximum (un de chaque type) ; l'IA ne les cible pas, les attaques de zone peuvent les détruire. Ils **pulsent** au début de chaque tour du Chaman (une animation groupée).
+  - Vague de soins (N) : soin moyen, portée 4.
+  - Totem guérisseur (N, CD 3) : posé à 3 cases ou moins ; pulsation = petit soin des alliés à 1 case.
+  - Totem d'entrave (N, CD 4) : pulsation = Ralenti aux ennemis à 1 case (→ Gelé avec le Mage).
+  - Horion (N) : dégâts portée 4 ; les totems à 2 cases ou moins de la cible pulsent tout de suite.
+  - Chaîne de soins (L, 3 Flux) : rebondit sur jusqu'à 3 autres alliés à 2 cases ou moins, −15 % par rebond.
+  - Reflux (R, CD 3) : fait éclater un totem (2 pulsations immédiates).
+  - Réactions : Totem salvateur (allié < 30 % → totem guérisseur à côté, CD long) · Cisaille (interruption portée 3, CD 3).
+  - Maîtrise : puissance des pulsations.
+
 - ✅ Personnalisation : **talents qui modifient les capacités** (barre de capacités fixe par spé).
 - ✅ Structure : **3 rangs de 2 choix** par spé ; modifiables hors combat ; tous ouverts dans le prototype (déblocage par niveau plus tard).
 - ✅ Principe des choix (approche C) : **chaque talent a un gain et un prix**, et chaque rang oppose deux situations, pour que le bon choix dépende du combat :
