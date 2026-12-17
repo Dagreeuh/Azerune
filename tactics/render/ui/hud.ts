@@ -13,6 +13,9 @@ import { HERO_KINDS, MAX_FRIENDS, PARTY_SIZE, buyBot, dropFriend, friendCap, fri
 import { BOT_PRICE, BOT_UPKEEP } from '../../data/economy';
 import { MODE_NAME, Meter, type MeterMode, sourceName } from '../meter';
 import { PORTRAITS } from '../sprites';
+import { CAMPAIGN, CHAPTERS, COMPANION_ROLE_NAME, ROLE_CLASSES, type CampaignFight, type CompanionRole } from '../../data/campaign';
+import { LEVEL_TEXT, MAX_LEVEL, TALENT_LEVELS } from '../../data/levels';
+import { campaignNext, heroicUnlocked, mythicUnlocked, raidUnlocked, skipCampaign, type CampaignResult } from '../profile';
 import { ApiError, type HistoryPoint, type LeaderRow, type Online, type PlayerSheet } from '../online';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -53,6 +56,7 @@ export interface HudActions {
   abandonKey(): void;
   startRaid(): void;
   startRaidBoss(): void;
+  startCampaign(id: string): void;
   leaveRaid(): void;
 }
 
@@ -398,16 +402,24 @@ export class Hud {
   showMenu() {
     if ((this.run || this.raid) && this.b?.s.outcome === 'ongoing') { this.showPause(); return; }
     if (!this.profile.main) { this.showChampionSelect(); return; }
-    if (this.profile.freeBots > 0) { this.showRecruit(); return; }
+    const p = this.profile;
+    // En campagne, les compagnons arrivent avec l'histoire ; campagne passée : bots offerts à choisir tout de suite
+    if (p.freeBots > 0 && p.campaign.skipped) { this.showRecruit(); return; }
     this.champBack = () => this.showMenu();
     const o = $('overlay');
     o.className = 'show';
     const k = this.profile.key;
-    const ready = this.profile.party.length === PARTY_SIZE;
+    const free = heroicUnlocked(p);
+    if (!free) this.difficulty = 'normal';
+    const ready = this.profile.party.length === PARTY_SIZE && free;
+    const inCampaign = !p.campaign.skipped && !!campaignNext(p) && CHAPTERS[(campaignNext(p)?.chapter ?? 1) - 1].ready;
+    const lockNote = (what: string, ch: number) => `<div class="lock-note">🔒 ${what} : terminez le chapitre ${ch} de la campagne${CHAPTERS[ch - 1].ready ? '' : ' (à venir)'} ou passez-la.</div>`;
     o.innerHTML = `<div class="menu">
       <h1>Prototype tactique</h1><div class="sub">Culte du feu — trois combats et un donjon Mythique+ · ${goldTxt(this.profile.gold)}</div>
       ${this.accountBar()}
-      <div class="diff">Difficulté :
+      ${inCampaign ? this.campaignCard() : ''}
+      ${free ? '' : lockNote('Combats libres et mode Héroïque', 1)}
+      <div class="diff ${free ? '' : 'locked'}">Difficulté :
         <button class="diff-btn ${this.difficulty === 'normal' ? 'on' : ''}" data-diff="normal" data-tip="Ennemis −10 % de PV et de dégâts. Pour découvrir le jeu.">Normal</button>
         <button class="diff-btn ${this.difficulty === 'heroique' ? 'on' : ''}" data-diff="heroique" data-tip="Ennemis +14 % de PV et de dégâts. Pour les groupes rodés.">Héroïque</button>
       </div>
@@ -417,15 +429,18 @@ export class Hud {
         const tip = main ? `<b>${TEMPLATES[k].name}</b> — votre champion<br>Toujours dans le groupe.`
           : `<b>${TEMPLATES[k].name}</b> — bot<br>Entretien : ${BOT_UPKEEP.combat} Or par combat, ${BOT_UPKEEP.key} par clé.<br>${on ? 'Clic : retirer du groupe' : 'Clic : ajouter au groupe'}`;
         return `<button class="pp ${on ? 'on' : ''} ${main ? 'main' : ''}" data-party="${k}" data-tip="${esc(tip)}"><img src="${PORTRAITS[k]}" alt="">${esc(TEMPLATES[k].name)}<small>${main ? 'Champion' : 'Bot'}</small></button>`;
-      }).join('')}${this.friendChips(this.profile.party, 'party')}<button class="pp recruit" data-recruit="1" data-tip="Acheter un bot d’une autre classe (${BOT_PRICE} Or)">＋ Recruter</button>${ready ? '' : '<em>Il faut 4 héros : recrutez un bot.</em>'}</div>
+      }).join('')}${this.friendChips(this.profile.party, 'party')}${p.freeBots > 0 ? '' : `<button class="pp recruit" data-recruit="1" data-tip="Acheter un bot d’une autre classe (${BOT_PRICE} Or)">＋ Recruter</button>`}${this.profile.party.length === PARTY_SIZE || !free ? '' : '<em>Il faut 4 héros : recrutez un bot.</em>'}</div>
       <div class="cards ${ready ? '' : 'locked'}">${Object.values(ENCOUNTERS).map(e => `<button class="card" data-enc="${e.id}"><b>${esc(e.name)}</b><span>${esc(e.subtitle)}</span></button>`).join('')}</div>
-      <div class="key-card ${ready ? '' : 'locked'}">
+      ${mythicUnlocked(p) ? '' : lockNote('Mythique+', 2)}
+      <div class="key-card ${ready && mythicUnlocked(p) ? '' : 'locked'}">
         <div class="key-card-head"><b>Mythique+ — ${esc(DUNGEON.name)} <span class="key-lvl">+${k.level}</span></b>
           <span>3 salles à la suite · limite ${DUNGEON.limit} tours · ennemis : base Normal +${Math.round((keyScale(k.level) - 1) * 100)} %${k.best ? ` · record +${k.best}` : ''}</span></div>
         <div class="affixes">${this.affixChips(k.affixes)}</div>
         <div class="key-card-foot"><span>Butin : 2 objets niv. ${dungeonIlvl(k.level)}, +1 dans les temps</span><button class="key-go" data-key="1">Lancer la clé</button></div>
       </div>
+      ${raidUnlocked(p) ? '' : lockNote('Raid', 3)}
       ${this.raidCard()}
+      ${inCampaign ? '' : this.campaignCard()}
       <button class="champ-link" data-champ="1">
         <span class="champ-link-title">Champions — talents et équipement</span>
         <span class="champ-link-heroes">${[this.profile.main!, ...this.profile.bots].map(k => `<span><img src="${PORTRAITS[k]}" alt="">niv. ${avgIlvl(heroItems(this.profile, k))}</span>`).join('')}</span>
@@ -448,11 +463,86 @@ export class Hud {
     o.querySelectorAll<HTMLElement>('[data-party]').forEach(el => el.onclick = () => { toggleParty(this.profile, el.dataset.party!); $('tooltip').style.display = 'none'; this.showMenu(); });
     o.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { this.difficulty = el.dataset.diff as Difficulty; this.showMenu(); });
     o.querySelector<HTMLElement>('[data-champ]')!.onclick = () => this.showChampions(this.profile.main!);
-    o.querySelector<HTMLElement>('[data-recruit]')!.onclick = () => this.showRecruit();
-    o.querySelector<HTMLElement>('[data-key]')!.onclick = () => ready && this.act.startKey();
+    o.querySelector<HTMLElement>('[data-recruit]')?.addEventListener('click', () => this.showRecruit());
+    o.querySelector<HTMLElement>('[data-key]')!.onclick = () => ready && mythicUnlocked(p) && this.act.startKey();
     o.querySelectorAll<HTMLElement>('[data-raidpick]').forEach(el => el.onclick = () => { toggleRaid(this.profile, el.dataset.raidpick!); $('tooltip').style.display = 'none'; this.showMenu(); });
-    o.querySelector<HTMLElement>('[data-raid]')!.onclick = () => raidGroup(this.profile).length === RAID_SIZE && this.act.startRaid();
+    o.querySelector<HTMLElement>('[data-raid]')!.onclick = () => raidUnlocked(p) && raidGroup(this.profile).length === RAID_SIZE && this.act.startRaid();
+    o.querySelectorAll<HTMLElement>('[data-camp]').forEach(el => el.onclick = () => { $('tooltip').style.display = 'none'; this.act.startCampaign(el.dataset.camp!); });
+    o.querySelector<HTMLElement>('[data-skipcamp]')?.addEventListener('click', () => {
+      if (!confirm('Passer la campagne ? Votre champion passe au niveau 10 avec tout son kit et tous les modes sont débloqués. La campagne reste jouable pour l’histoire.')) return;
+      skipCampaign(p);
+      this.showMenu();
+    });
     this.bindAccount(o);
+  }
+
+  // ───────────────────────── campagne ─────────────────────────
+  /** Carte de la campagne : chapitres, combats (✓ gagné, ▶ suivant, 🔒 verrouillé), niveau du champion. */
+  private campaignCard(): string {
+    const p = this.profile;
+    const next = campaignNext(p);
+    const chapters = CHAPTERS.map(ch => {
+      const fights = CAMPAIGN.filter(f => f.chapter === ch.n);
+      const rows = !ch.ready ? '<div class="camp-soon">À venir</div>' : fights.map(f => {
+        const done = p.campaign.done.includes(f.id);
+        const isNext = next?.id === f.id;
+        const open = done || isNext;
+        const tip = `<b>${f.n}. ${esc(f.title)}</b><br>${esc(f.lesson)}<br>${f.size} héros${f.levelUp ? ' · niveau +1' : ''}${done ? '<br>Déjà gagné : rejouable pour l’histoire, sans récompense.' : ''}`;
+        return `<button class="camp-fight ${done ? 'done' : ''} ${isNext ? 'next' : ''}" ${open ? `data-camp="${f.id}"` : 'disabled'} data-tip="${esc(tip)}"><i>${done ? '✓' : isNext ? '▶' : '🔒'}</i>${f.n}. ${esc(f.title)}</button>`;
+      }).join('');
+      return `<div class="camp-ch ${ch.ready ? '' : 'soon'}"><div class="camp-ch-head"><b>Chapitre ${ch.n} — ${esc(ch.title)}</b><span>niveaux ${ch.levels} · débloque ${esc(ch.unlock)}</span></div><div class="camp-fights">${rows}</div></div>`;
+    }).join('');
+    const go = next && CHAPTERS[next.chapter - 1].ready;
+    return `<div class="key-card camp-card">
+      <div class="key-card-head"><b>Campagne <span class="key-lvl">Niveau ${p.level} / ${MAX_LEVEL}</span></b>
+        <span>${p.campaign.skipped ? 'Campagne passée : tout est débloqué. Les combats restent jouables pour l’histoire.' : 'Le chemin vers l’endgame : chaque victoire fait avancer l’histoire et votre champion gagne des niveaux qui débloquent son kit.'}</span></div>
+      ${chapters}
+      <div class="key-card-foot">${p.campaign.skipped ? '<span></span>' : '<button class="acc-btn ghost" data-skipcamp="1">Passer la campagne</button>'}${go ? `<button class="key-go" data-camp="${next!.id}">${p.campaign.done.length ? 'Continuer' : 'Commencer'} : ${esc(next!.title)}</button>` : ''}</div>
+    </div>`;
+  }
+
+  /** Un compagnon rejoint le groupe : le joueur choisit sa classe parmi celles du rôle. */
+  showCompanion(f: CampaignFight, role: CompanionRole) {
+    const p = this.profile;
+    const o = $('overlay');
+    o.className = 'show';
+    o.innerHTML = `<div class="menu champ">
+      <h1>Un compagnon vous rejoint</h1>
+      <div class="sub">Ysolde vous adjoint ${COMPANION_ROLE_NAME[role]} pour « ${esc(f.title)} ». Choisissez sa classe : il rejoint votre roster comme bot offert, et vous accompagnera ensuite partout.</div>
+      <div class="class-grid">${ROLE_CLASSES[role].filter(k => k !== p.main && !p.bots.includes(k)).map(k => `<button class="class-pick" data-pick="${k}">
+        <img src="${PORTRAITS[k]}" alt=""><b>${esc(TEMPLATES[k].name)}</b><span>${SPEC[k]} · ${roleName(k)}</span><small>Offert</small></button>`).join('')}</div>
+      <div class="cards"><button class="card" data-back="1"><b>Retour</b></button></div>
+    </div>`;
+    o.querySelectorAll<HTMLElement>('[data-pick]').forEach(el => el.onclick = () => { if (buyBot(p, el.dataset.pick!)) this.act.startCampaign(f.id); });
+    o.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.showMenu();
+  }
+
+  /** Bilan d'un combat de campagne : niveau gagné, déblocages, butin. */
+  showCampaignEnd(f: CampaignFight, won: boolean, res: CampaignResult) {
+    this.champBack = () => this.showMenu();
+    const p = this.profile;
+    const next = campaignNext(p);
+    const nextOk = won && next && CHAPTERS[next.chapter - 1].ready;
+    const ups = Array.from({ length: res.levelTo - res.levelFrom }, (_, i) => res.levelFrom + i + 1)
+      .map(l => `<div class="level-up"><b>Niveau ${l}</b> — ${esc(LEVEL_TEXT[l])}</div>`).join('');
+    const chapter = res.chapterDone ? `<div class="level-up chapter"><b>Chapitre ${res.chapterDone} terminé</b> — débloqué : ${esc(CHAPTERS[res.chapterDone - 1].unlock)}${res.chapterDone === 1 ? ' et les combats libres' : ''}.</div>` : '';
+    const o = $('overlay');
+    o.className = 'show';
+    o.innerHTML = `<div class="menu end ${won ? 'victory' : 'defeat'}">
+      <h1>${won ? 'Victoire' : 'Défaite'}</h1>
+      <div class="sub">Chapitre ${f.chapter} · combat ${f.n} — ${esc(f.title)}. ${won ? (res.first ? `Remporté en ${this.b.s.turn} tours.` : 'Déjà gagné : pas de récompense cette fois.') : 'Le groupe est tombé. Adaptez votre stratégie et réessayez.'}</div>
+      ${ups}${chapter}
+      ${this.goldLine(res.gold)}
+      ${this.meterSummary()}
+      ${res.loot.length ? `<h3 class="loot-title">Butin</h3><div class="loot">${res.loot.map(it => this.itemCard(it, ` · pour ${esc(TEMPLATES[it.cls].name)}`)).join('')}</div>` : ''}
+      <div class="cards">${nextOk ? `<button class="card" data-camp="${next!.id}"><b>Combat suivant</b><span>${esc(next!.title)}</span></button>` : ''}
+        <button class="card" data-retry="1"><b>${won ? 'Rejouer' : 'Réessayer'}</b></button>
+        ${res.loot.length || ups ? '<button class="card" data-champ="1"><b>Champions</b><span>Talents et butin</span></button>' : ''}
+        <button class="card" data-menu="1"><b>Menu</b></button></div></div>`;
+    o.querySelector<HTMLElement>('[data-camp]')?.addEventListener('click', () => this.act.startCampaign(next!.id));
+    o.querySelector<HTMLElement>('[data-retry]')!.onclick = () => this.act.startCampaign(f.id);
+    o.querySelector<HTMLElement>('[data-champ]')?.addEventListener('click', () => this.showChampions(p.main!));
+    o.querySelector<HTMLElement>('[data-menu]')!.onclick = () => this.act.menu();
   }
 
   /** Carte du raid : groupe de 6 (champion, bots, renforts −20 %), récompenses. */
@@ -474,7 +564,7 @@ export class Hud {
       return `<button class="pp ${on ? 'on' : ''} ${main ? 'main' : ''} ${ren ? 'renfort' : ''} ${blocked ? 'off' : ''}" data-raidpick="${k}" data-tip="${esc(tip)}"><img src="${PORTRAITS[k]}" alt="">${esc(TEMPLATES[k].name)}<small>${tag}</small></button>`;
     }).join('');
     const last = RAID_REWARDS[RAID_REWARDS.length - 1];
-    return `<div class="key-card raid-card ${ready ? '' : 'locked'}">
+    return `<div class="key-card raid-card ${ready && raidUnlocked(p) ? '' : 'locked'}">
         <div class="key-card-head"><b>Raid — ${esc(RAID.name)} <span class="key-lvl">6 héros</span></b>
           <span>${RAID.bosses.map(e => esc(e.name)).join(' · ')} — à la suite, Normal. Un échec fait recommencer le boss en cours.</span></div>
         <div class="party-pick"><span>Groupe (${g.length}/${RAID_SIZE}) :</span>${chips}${ready ? '' : '<em>Il faut 6 héros.</em>'}</div>
@@ -736,13 +826,13 @@ export class Hud {
     const bag = isMain ? p.items.filter(i => i.cls === kind && !isEquipped(p, i)).sort((a, b) => b.ilvl - a.ilvl) : [];
     const others = isMain ? p.items.filter(i => i.cls !== kind) : [];
     const sellBtn = (it: Item) => `<button class="btn-x" data-sell="${it.uid}" data-tip="Vendre : +${sellPrice(it)} Or">${sellPrice(it)} Or</button>`;
-    const talents = TALENTS[kind].map((rank, ri) => `<div class="tal-rank"><div class="tal-label">Rang ${ri + 1} — ${['Ressource', 'Contrôle ou protection', 'Cible unique ou groupe'][ri]}</div>${rank.map(t => {
+    const talents = TALENTS[kind].map((rank, ri) => `<div class="tal-rank ${p.level < TALENT_LEVELS[ri] ? 'tal-locked' : ''}"><div class="tal-label">Rang ${ri + 1} — ${['Ressource', 'Contrôle ou protection', 'Cible unique ou groupe'][ri]}${p.level < TALENT_LEVELS[ri] ? ` <em>🔒 Niveau ${TALENT_LEVELS[ri]}</em>` : ''}</div>${rank.map(t => {
       const on = p.talents[kind][ri] === t.id;
       return `<button class="tal ${on ? 'on' : ''}" data-tal="${ri}:${t.id}"><b>${esc(t.name)}</b>${this.talentDesc(t.desc)}<em>Modifie : ${esc(ABILITIES[t.ability]?.name ?? REACTIONS[t.ability]?.name ?? '')}</em></button>`;
     }).join('')}</div>`).join('');
     o.innerHTML = `<div class="menu champ">
       <h1>Champions</h1>
-      <div class="sub">Talents modifiables à volonté hors combat. Le butin des victoires, réservé à votre champion, arrive dans le sac. ${goldTxt(p.gold)}</div>
+      <div class="sub">${p.level < MAX_LEVEL ? `Niveau ${p.level} / ${MAX_LEVEL} : la campagne débloque le reste du kit. ` : ''}Talents modifiables à volonté hors combat. Le butin des victoires, réservé à votre champion, arrive dans le sac. ${goldTxt(p.gold)}</div>
       <div class="champ-tabs">${[p.main!, ...p.bots].map(k => `<button class="champ-tab ${k === kind ? 'on' : ''}" data-kind="${k}"><img src="${PORTRAITS[k]}" alt=""><span>${esc(TEMPLATES[k].name)}<small>${k === p.main ? 'Champion' : 'Bot'} · niv. ${avgIlvl(heroItems(p, k))}</small></span></button>`).join('')}</div>
       <div class="champ-body">
         <div class="champ-col">

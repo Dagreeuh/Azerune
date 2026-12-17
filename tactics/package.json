@@ -10,7 +10,8 @@
     "test": "vitest run",
     "sim": "vite-node sim/run.ts",
     "raid": "vite-node sim/raid.ts",
-    "mythic": "vite-node sim/mythic.ts"
+    "mythic": "vite-node sim/mythic.ts",
+    "campagne": "vite-node sim/campaign.ts"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.1",

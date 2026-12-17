@@ -14,7 +14,7 @@ Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?com
 
 Compteur de dégâts à droite (Dégâts / Soins / Subis ; clic sur un héros pour le détail par capacité).
 
-Champion et bots : au premier lancement, on choisit son **champion principal** (Guerrier, Prêtre, Voleur, Mage, Chasseur et son Fauve, Chaman et ses totems, Druide, Paladin) puis **3 bots offerts**. Les autres bots s'achètent avec l'**Or** (bouton « Recruter » du menu) ; le groupe compte 4 héros, le champion toujours compris.
+Champion et bots : au premier lancement, on choisit son **champion principal** (Guerrier, Prêtre, Voleur, Mage, Chasseur et son Fauve, Chaman et ses totems, Druide, Paladin). La **campagne** (carte bleue du menu) fait gagner des niveaux (1 à 10, qui débloquent capacités, réactions et talents) et amène les **3 bots offerts** comme compagnons au fil de l'histoire ; le chapitre 1 débloque le mode Héroïque et les combats libres. « Passer la campagne » met le champion au niveau 10, débloque tout et propose les 3 bots offerts tout de suite (les profils existants sont dans ce cas). Les autres bots s'achètent avec l'**Or** (bouton « Recruter » du menu) ; le groupe compte 4 héros, le champion toujours compris.
 
 Mythique+ : carte **Bastion des Cendres** du menu (3 salles à la suite, limite de tours, affixes ; la clé monte ou descend selon le temps).
 
@@ -42,6 +42,7 @@ npm test                          # tests du moteur
 npm run sim -- gardienne 50 heroique a guerrier,pretre,chasseur,mage voleur   # simulateur : rencontre, nombre, difficulté, talents (none|a|b|each), groupe, champion (facultatif : les autres jouent en bots)
 npm run mythic -- 2 8 garnison   # Mythique+ simulé : niveau, nombre de clés, affixes
 npm run raid -- all 133 4         # raid simulé : boss, budget d'équipement, essais par groupe, [renforts], [relèvements par boss : 3, -1 = illimité] [tanks : paladin = remplace le Guerrier, deux = remplace le Chasseur]
+npm run campagne -- 6             # campagne simulée : essais par classe de champion, [combat] (ex. c1-gardienne)
 npm run build                     # build de production dans dist/
 ```
 

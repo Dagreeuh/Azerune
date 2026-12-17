@@ -2,15 +2,18 @@ import { ABILITIES } from '../data/abilities';
 import { DUNGEON, roomTurns } from '../data/dungeon';
 import { ENCOUNTERS } from '../data/encounters';
 import { RAID_BOSSES } from '../data/raid';
+import { FIGHT_BY_ID, type CampaignFight, type Line } from '../data/campaign';
+import { TEMPLATES } from '../data/units';
 import { Battle } from '../engine/battle';
 import { eq, unitAt } from '../engine/grid';
 import type { BattleEvent, BattleState, Pos } from '../engine/types';
 import { playHeroTurn } from '../sim/bot';
 import type { BattleScene } from './BattleScene';
 import { Online } from './online';
-import { PARTY_SIZE, abandonKey, award, awardRaid, completeKey, friendIds, loadProfile, loadouts, raidGroup, raidLoadouts, setOnSave, settleCombat, settleRaidBoss } from './profile';
+import { PARTY_SIZE, abandonKey, campaignParty, companionNeeded, settleCampaign, award, awardRaid, completeKey, friendIds, loadProfile, loadouts, raidGroup, raidLoadouts, setOnSave, settleCombat, settleRaidBoss } from './profile';
 import { RAID_SIZE } from '../data/raid';
 import { Hud } from './ui/hud';
+import { dialogueOpen, playDialogue } from './ui/dialogue';
 
 const REFRESH = new Set(['turnStart', 'damage', 'heal', 'resource', 'statusAdd', 'statusRemove', 'momentum', 'rupture', 'downed', 'revive', 'death', 'castStart', 'castResolve', 'castCancel', 'summon', 'reaction']);
 
@@ -23,6 +26,8 @@ export class Controller {
   mode: Mode = { kind: 'none' };
   busy = false;
   private hover: Pos | null = null;
+  /** Combat de campagne en cours (et réplique de mi-combat déjà jouée). */
+  private camp: { f: CampaignFight; half: boolean } | null = null;
   readonly online = new Online();
 
   constructor(private scene: BattleScene) {
@@ -41,6 +46,7 @@ export class Controller {
       abandonKey: () => { this.reportOuting(this.hud.profile.party); abandonKey(this.hud.profile); this.hud.run = null; this.hud.refresh(); this.hud.showMenu(); },
       startRaid: () => this.startRaid(),
       startRaidBoss: () => this.startRaidBoss(),
+      startCampaign: id => this.startCampaign(id),
       leaveRaid: () => { const r = this.hud.raid; this.hud.raid = null; if (r && r.boss > 0) this.hud.showRaidEnd(r, false); else this.hud.showMenu(); },
     });
     this.hud.profile = loadProfile();
@@ -66,12 +72,47 @@ export class Controller {
     if (this.hud.profile.party.length !== PARTY_SIZE) { this.hud.showMenu(); return; }
     this.hud.run = null;
     this.hud.raid = null;
+    this.camp = null;
     this.launch(Battle.create(ENCOUNTERS[id], this.seed(), this.hud.difficulty, loadouts(this.hud.profile), undefined, this.hud.profile.party));
+  }
+
+  /** Combat de campagne : compagnon à choisir d'abord s'il en arrive un, puis dialogue d'ouverture. */
+  startCampaign(id: string) {
+    const p = this.hud.profile;
+    const f = FIGHT_BY_ID[id];
+    const role = companionNeeded(p, f);
+    if (role) { this.hud.showCompanion(f, role); return; }
+    const party = campaignParty(p, f);
+    if (party.length < f.size) { this.hud.showMenu(); return; }
+    this.hud.run = null;
+    this.hud.raid = null;
+    this.camp = { f, half: false };
+    this.launch(Battle.create(f.encounter, this.seed(), 'normal', loadouts(p), undefined, party), false, f.intro);
+  }
+
+  /** Contexte des répliques : pseudo du compte (ou classe), champion, dernier compagnon arrivé. */
+  private talk(lines: Line[]): Promise<void> {
+    const p = this.hud.profile;
+    const main = p.main!;
+    const group = this.camp ? campaignParty(p, this.camp.f) : [main];
+    const companion = group.length > 1 ? group[group.length - 1] : null;
+    return playDialogue(lines, { pseudo: this.online.session?.pseudo ?? TEMPLATES[main].name, main, companion });
+  }
+
+  /** Fin d'un combat de campagne : récompenses de la première victoire, dialogue de clôture, bilan. */
+  private async afterCampaign(won: boolean) {
+    const f = this.camp!.f;
+    const res = settleCampaign(this.hud.profile, f, won);
+    this.hud.refresh();
+    await new Promise(r => setTimeout(r, 700));
+    if (won) await this.talk(f.outro);
+    this.hud.showCampaignEnd(f, won, res);
   }
 
   /** Lance la clé Mythique+ en poche : 3 salles à la suite. */
   startKey() {
     if (this.hud.profile.party.length !== PARTY_SIZE) { this.hud.showMenu(); return; }
+    this.camp = null;
     const k = this.hud.profile.key;
     this.hud.raid = null;
     this.hud.run = { level: k.level, affixes: [...k.affixes], room: 0, turns: 0, downs: 0, wipes: 0 };
@@ -88,6 +129,7 @@ export class Controller {
   startRaid() {
     if (raidGroup(this.hud.profile).length !== RAID_SIZE) { this.hud.showMenu(); return; }
     this.hud.run = null;
+    this.camp = null;
     this.hud.raid = { boss: 0, wipes: 0, downs: 0, loot: [], gains: 0, upkeep: 0 };
     this.startRaidBoss();
   }
@@ -121,12 +163,13 @@ export class Controller {
     setTimeout(show, 700);
   }
 
-  private launch(b: Battle, keepMeter = false) {
+  private async launch(b: Battle, keepMeter = false, intro: Line[] = []) {
     this.hud.hideOverlay();
     this.b = b;
     this.scene.build(this.b);
     this.hud.setup(this.b, keepMeter);
     this.mode = { kind: 'none' };
+    if (intro.length) { this.busy = true; await this.talk(intro); this.busy = false; }
     const before = structuredClone(this.b.s);
     void this.play(this.b.start(), before);
   }
@@ -149,6 +192,13 @@ export class Controller {
     this.scene.b = this.b;
     this.hud.b = this.b;
     this.scene.sync();
+    // Campagne : répliques quand le boss passe sous la moitié de ses PV
+    const c = this.camp;
+    const boss = this.b.s.units.find(u => u.boss && u.team === 'enemy');
+    if (c?.f.bossHalf && !c.half && boss && boss.hp > 0 && boss.hp <= boss.maxHp / 2 && this.b.s.outcome === 'ongoing') {
+      c.half = true;
+      await this.talk(c.f.bossHalf);
+    }
     this.busy = false;
     this.hud.locked = false;
     this.after();
@@ -168,6 +218,7 @@ export class Controller {
       const won = this.b.s.outcome === 'victory';
       if (this.hud.run) { this.afterRoom(won); return; }
       if (this.hud.raid) { this.afterRaidBoss(won); return; }
+      if (this.camp) { void this.afterCampaign(won); return; }
       const loot = won ? award(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty) : [];
       const gold = settleCombat(this.hud.profile, this.b.s.encounterId, this.b.s.difficulty, won);
       this.reportOuting(this.hud.profile.party);
@@ -284,7 +335,7 @@ export class Controller {
   autoHero() { this.run(() => playHeroTurn(this.b)); }
 
   private onKey(e: KeyboardEvent) {
-    if (!this.b || document.getElementById('overlay')!.classList.contains('show')) return;
+    if (!this.b || dialogueOpen() || document.getElementById('overlay')!.classList.contains('show')) return;
     const u = this.b.current();
     if (e.key === 'Escape') this.cancel();
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.endTurn(); }

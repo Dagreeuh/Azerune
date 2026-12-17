@@ -134,7 +134,7 @@ button { font-family: inherit; font-variant-ligatures: none; color: inherit; cur
 /* écrans */
 #overlay { position: fixed; inset: 0; display: none; place-items: center; background: #05030acc; z-index: 50; backdrop-filter: blur(2px); }
 #overlay.show { display: grid; }
-.menu { width: min(760px, 94vw); padding: 24px 28px; background: linear-gradient(180deg, #1f1629, #120c19); border: 3px solid var(--edge-hi); box-shadow: 0 0 60px #ff6a1f33; }
+.menu { width: min(760px, 94vw); max-height: 96vh; overflow-y: auto; box-sizing: border-box; padding: 24px 28px; background: linear-gradient(180deg, #1f1629, #120c19); border: 3px solid var(--edge-hi); box-shadow: 0 0 60px #ff6a1f33; }
 .menu h1 { margin: 0; font-size: 44px; color: #ffb347; text-shadow: 3px 3px 0 #5c1a0d; letter-spacing: 1px; }
 .menu .sub { color: var(--muted); margin-bottom: 16px; }
 .cards { display: flex; gap: 10px; margin-bottom: 14px; }
@@ -354,3 +354,51 @@ button { font-family: inherit; font-variant-ligatures: none; color: inherit; cur
 .board .link { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: var(--text); font: inherit; cursor: pointer; }
 .board .link:hover { color: #ffb347; text-decoration: underline; }
 .board .link img { width: 24px; height: 24px; image-rendering: pixelated; }
+
+/* ───────── dialogues de campagne ───────── */
+#dialogue { position: fixed; inset: 0; display: none; z-index: 55; background: linear-gradient(180deg, #05030a33 0%, #05030a99 55%, #05030aee 100%); cursor: pointer; user-select: none; }
+#dialogue.show { display: block; }
+.dlg-box { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(1100px, calc(100% - 32px)); min-height: 118px; box-sizing: border-box; padding: 18px 22px 14px;
+  background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 3px solid var(--edge); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 2px #0b0710, 0 8px 30px #000c; }
+.dlg-name { position: absolute; top: -22px; padding: 3px 12px; font-weight: 700; font-size: 17px; background: #0b0710; border: 3px solid var(--c); color: var(--c); }
+.dlg-name small { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px; }
+.dlg-name.l { left: 18px; } .dlg-name.r { right: 18px; }
+.dlg-name.ally { --c: var(--hero); } .dlg-name.npc { --c: var(--gold); } .dlg-name.foe { --c: var(--enemy); }
+.dlg-text { font-size: 19px; line-height: 1.45; margin-top: 4px; min-height: 56px; }
+.dlg-next { position: absolute; right: 16px; bottom: 6px; color: var(--gold); font-size: 14px; animation: dlgBob 0.9s infinite; }
+@keyframes dlgBob { 50% { transform: translateY(3px); } }
+.dlg-pic { position: absolute; bottom: 182px; padding: 6px; background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 3px solid var(--edge); box-shadow: 0 0 0 2px #0b0710, 0 6px 20px #000c; transition: filter .2s, transform .2s, border-color .2s; }
+.dlg-pic img { display: block; width: 204px; height: 204px; image-rendering: pixelated; }
+.dlg-pic.left { left: max(16px, calc(50% - 550px)); } .dlg-pic.right { right: max(16px, calc(50% - 550px)); }
+.dlg-pic.right img { transform: scaleX(-1); }
+.dlg-pic.dim { filter: brightness(.45) saturate(.6); transform: translateY(8px); }
+.dlg-pic.ally.talk { border-color: var(--hero); box-shadow: 0 0 0 2px #0b0710, 0 0 22px #5fb4ff66; }
+.dlg-pic.npc.talk { border-color: var(--gold); box-shadow: 0 0 0 2px #0b0710, 0 0 22px #e9c25a66; }
+.dlg-pic.foe.talk { border-color: var(--enemy); box-shadow: 0 0 0 2px #0b0710, 0 0 22px #ff5d5d77; }
+.dlg-skip { position: absolute; top: 14px; right: 16px; font: inherit; font-size: 14px; color: var(--muted); border: 2px solid var(--edge); padding: 4px 10px; background: #0b0710; cursor: pointer; }
+.dlg-skip:hover { color: var(--text); border-color: var(--edge-hi); }
+
+/* ───────── campagne ───────── */
+.camp-card { border-color: #5fb4ff; background: linear-gradient(180deg, #132237, #0d1524); box-shadow: inset 0 0 18px #5fb4ff22; }
+.camp-card .key-card-head b { color: #d6ecff; }
+.camp-card .key-card-head .key-lvl { color: #8fd0ff; }
+.camp-ch { margin: 6px 0; }
+.camp-ch-head { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: #d6ecff; margin-bottom: 4px; }
+.camp-ch-head span { font-size: 12px; color: var(--muted); }
+.camp-ch.soon .camp-ch-head b { color: var(--muted); }
+.camp-fights { display: flex; flex-wrap: wrap; gap: 5px; }
+.camp-fight { display: flex; align-items: center; gap: 5px; padding: 3px 8px; font-size: 13px; border: 2px solid var(--edge-hi); background: #1a2233; color: var(--muted); }
+.camp-fight i { font-style: normal; width: 14px; text-align: center; }
+.camp-fight.done { color: #b8f0c8; border-color: #3f8a5a; }
+.camp-fight.done i { color: #6ee7a0; }
+.camp-fight.next { color: #fff; border-color: #5fb4ff; background: #1d3a5c; }
+.camp-fight[disabled] { opacity: .5; cursor: default; }
+.camp-fight:hover:not([disabled]) { border-color: #8fd0ff; }
+.camp-soon { font-size: 12px; color: var(--muted); font-style: italic; }
+.lock-note { font-size: 12px; color: var(--muted); margin: 0 0 4px; }
+.level-up { margin: 4px 0; padding: 6px 10px; border: 2px solid #5fb4ff; background: #13243a; color: #d6ecff; }
+.level-up b { color: #8fd0ff; }
+.level-up.chapter { border-color: var(--gold); background: #2e2114; color: #ffe0b0; }
+.level-up.chapter b { color: var(--gold); }
+.tal-locked .tal { opacity: .45; }
+.tal-label em { color: #8fd0ff; font-style: normal; }

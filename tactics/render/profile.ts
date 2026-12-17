@@ -4,6 +4,8 @@ import { BOT_PRICE, BOT_SCALE, BOT_UPKEEP, FREE_BOTS, GOLD_WIN, SELL_PRICE, keyG
 import { PERKS, STARTER, avgIlvl, botItems, gearBudget, rollLoot, rollMythicLoot, rollRaidLoot } from '../data/items';
 import { RAID_BOSSES, RAID_REWARDS, RAID_SIZE, RENFORT_SCALE } from '../data/raid';
 import { TALENTS, defaultTalents } from '../data/talents';
+import { CAMPAIGN, CHAPTER_END, companionRoles, type CampaignFight, type CompanionRole } from '../data/campaign';
+import { MAX_LEVEL } from '../data/levels';
 import type { Difficulty, HeroLoadout, Item, Slot } from '../engine/types';
 
 const KEY = 'tactics-profil-v1';
@@ -34,6 +36,10 @@ export interface Profile {
   friendCopies: Record<string, FriendCopy>;
   /** Heure de la dernière sauvegarde (ms), pour la synchronisation avec le serveur. */
   savedAt: number;
+  /** Niveau du champion (1 à 10) ; les bots le suivent. */
+  level: number;
+  /** Campagne : combats gagnés au moins une fois, et campagne passée. */
+  campaign: { done: string[]; skipped: boolean };
 }
 
 /** Champion d'un ami tel qu'il était au moment du recrutement. */
@@ -57,7 +63,7 @@ function fresh(): Profile {
   return {
     talents: Object.fromEntries(HERO_KINDS.map(k => [k, defaultTalents(k)])), equipped: {}, items: [], heroicBossWins: 0,
     key: newKey(MIN_KEY, 0, 0), party: [], main: null, gold: 0, bots: [], freeBots: FREE_BOTS, raidParty: [],
-    raidDefeated: [], friendCopies: {}, savedAt: 0,
+    raidDefeated: [], friendCopies: {}, savedAt: 0, level: 1, campaign: { done: [], skipped: false },
   };
 }
 
@@ -71,6 +77,9 @@ export function loadProfile(): Profile {
         p.friendCopies ??= {};
         p.raidDefeated ??= [];
         p.savedAt ??= 0;
+        // sauvegarde d'avant la campagne : champion au niveau 10, tout est débloqué
+        if (p.level === undefined) { p.level = MAX_LEVEL; p.campaign = { done: [], skipped: true }; }
+        p.campaign ??= { done: [], skipped: false };
         p.party = (p.party ?? []).filter(k => HERO_KINDS.includes(k) || !!p.friendCopies[k]);
         // sauvegarde d'avant le champion principal : il reste à le choisir
         if (p.main === undefined) { p.main = null; p.gold = 0; p.bots = []; p.freeBots = FREE_BOTS; }
@@ -114,8 +123,8 @@ export const heroItems = (p: Profile, kind: string): Item[] => (kind === p.main 
 
 export function loadouts(p: Profile): Record<string, HeroLoadout> {
   const lo: Record<string, HeroLoadout> = Object.fromEntries(HERO_KINDS.map(k => [k, k === p.main
-    ? { talents: [...p.talents[k]], items: equippedItems(p, k) }
-    : { talents: [...p.talents[k]], items: heroItems(p, k), scale: BOT_SCALE }]));
+    ? { talents: [...p.talents[k]], items: equippedItems(p, k), level: p.level }
+    : { talents: [...p.talents[k]], items: heroItems(p, k), scale: BOT_SCALE, level: p.level }]));
   for (const [key, c] of Object.entries(p.friendCopies)) {
     lo[key] = { kind: c.cls, name: c.pseudo, talents: [...c.talents], items: c.items.map(it => capItem(it, friendCap(p))) };
   }
@@ -370,3 +379,48 @@ export function awardRaid(p: Profile, index: number): Item[] {
 
 /** Raid en cours : boss courant, bilan cumulé. */
 export interface RaidRun { boss: number; wipes: number; downs: number; loot: Item[]; gains: number; upkeep: number }
+
+// ───────────────────────── campagne ─────────────────────────
+/** Prochain combat de campagne à gagner (null : chapitres disponibles terminés). */
+export const campaignNext = (p: Profile): CampaignFight | null => CAMPAIGN.find(f => !p.campaign.done.includes(f.id)) ?? null;
+/** Le mode Héroïque et les combats libres : après le chapitre 1, ou campagne passée. */
+export const heroicUnlocked = (p: Profile) => p.campaign.skipped || p.campaign.done.includes(CHAPTER_END[1]);
+/** Mythique+ et raid : après les chapitres 2 et 3 (pas encore disponibles), ou campagne passée. */
+export const mythicUnlocked = (p: Profile) => p.campaign.skipped || (!!CHAPTER_END[2] && p.campaign.done.includes(CHAPTER_END[2]));
+export const raidUnlocked = (p: Profile) => p.campaign.skipped || (!!CHAPTER_END[3] && p.campaign.done.includes(CHAPTER_END[3]));
+
+/** Passe la campagne : niveau 10, tout débloqué (elle reste jouable pour l'histoire). */
+export function skipCampaign(p: Profile) {
+  p.campaign.skipped = true;
+  p.level = MAX_LEVEL;
+  saveProfile(p);
+}
+
+/** Compagnon à recruter avant ce combat (rôle), si le groupe est trop petit et qu'un bot offert reste. */
+export function companionNeeded(p: Profile, f: CampaignFight): CompanionRole | null {
+  if (!p.main || 1 + p.bots.length >= f.size || p.freeBots <= 0) return null;
+  return companionRoles(p.main)[Math.min(2, FREE_BOTS - p.freeBots)] ?? null;
+}
+
+/** Groupe d'un combat de campagne : le champion puis ses compagnons, dans l'ordre d'arrivée (sans amis). */
+export const campaignParty = (p: Profile, f: CampaignFight) => [p.main!, ...p.bots].slice(0, f.size);
+
+export interface CampaignResult { first: boolean; levelFrom: number; levelTo: number; loot: Item[]; gold: GoldResult; chapterDone: number | null }
+
+/** Fin d'un combat de campagne : à la première victoire, niveau, Or et butin (comme le combat Normal correspondant). */
+export function settleCampaign(p: Profile, f: CampaignFight, won: boolean): CampaignResult {
+  const first = won && !p.campaign.done.includes(f.id);
+  const levelFrom = p.level;
+  let loot: Item[] = [];
+  if (first) {
+    p.campaign.done.push(f.id);
+    if (f.levelUp) p.level = Math.min(MAX_LEVEL, p.level + 1);
+    loot = rollLoot(f.rewardAs, 'normal', lootCtx(p, false));
+    p.items.push(...loot);
+  }
+  const bots = campaignParty(p, f).filter(k => k !== p.main).length;
+  const gold = pay(p, first ? GOLD_WIN[f.rewardAs]?.normal ?? 0 : 0, BOT_UPKEEP.combat * bots);
+  stash(p, []);
+  const chapterDone = first ? Number(Object.entries(CHAPTER_END).find(([, id]) => id === f.id)?.[0] ?? 0) || null : null;
+  return { first, levelFrom, levelTo: p.level, loot, gold, chapterDone };
+}

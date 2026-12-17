@@ -259,6 +259,13 @@
 - ✅ Les niveaux se gagnent **avec l'avancée de la campagne** (première victoire de certains combats, 9 niveaux sur 15 combats), sans expérience à farmer.
 - ✅ Les niveaux **ne donnent pas de puissance** : la puissance vient de l'équipement, l'équilibrage de fin de jeu reste valable.
 - ✅ « Passer la campagne » et sauvegardes existantes : champion directement au niveau 10, tous les modes débloqués ; la campagne reste jouable pour l'histoire.
+- ✅ Niveaux gagnés après les combats 1, 3, 5 · 7, 9, 10 · 12, 14, 15.
+- ✅ Arrivée d'un compagnon : le joueur choisit sa classe parmi celles du rôle qui arrive ; il devient l'un des 3 bots offerts.
+- ✅ Récompenses : à la première victoire, Or et butin comme un combat Normal ; un combat gagné se rejoue sans récompense.
+- ❓ Longévité : à améliorer après la campagne (la campagne se termine vite).
+- 🟡 **Étape A jouable** (système + chapitre 1) : carte Campagne du menu, choix du compagnon, dialogues et portraits, niveaux, déblocages ; chapitres 2 et 3 « à venir » (Mythique+ et raid accessibles en passant la campagne en attendant).
+  - Combats du chapitre 1 : ennemis réduits (gué ×0,75 à 2 héros, poste de guet ×0,9 à 3, puis ×0,95). Simulé (`npm run campagne`, 8 classes de champion × 6 essais, équipement de départ) : gué, poste de guet, avant-poste, incantateurs 48/48 ; Gardienne 42/48 (17 à 124 tours de moyenne selon le combat).
+  - ❓ À valider : effets des légendaires actifs dès le niveau 8 pour toutes les classes ; la 1re réaction débloquée est l'interruption quand la classe en a une ; l'entretien des bots s'applique aussi en campagne ; le Paladin n'a que 5 capacités de classe (Changer d'aura est un ordre gratuit), seul le Chaman gagne une capacité au niveau 8 ; « spé modifiable » (niveau 9) attend un choix de spé qui n'existe pas encore.
 - ✅ Personnages : Commandante Ysolde Ferrand (chef de la garde des Marches), Maître Aubin Grisecorne (érudit, voix du tutoriel), Nell la Fouine (éclaireuse) ; en face, le Hiérophante Cendrelame (chef du culte du feu), la Gardienne des Cendres, le Geôlier écarlate et la Forgeronne.
 
 ### Prototype — ennemis (thème placeholder : culte du feu)
@@ -308,6 +315,7 @@
 11. ✅ Raid à 6 : **Cœur du Brasier** jouable (groupe de 6 avec renforts, 3 boss, relèvements limités, butin et Or)
 12. 🟡 Multijoueur asynchrone : serveur, comptes, amis, fiches, classement et recrutement de champions d'amis jouables, règles validées ; en attente du déploiement sur la VM
 13. ✅ **Paladin Gardien** jouable (2ᵉ tank, auras, Zèle, talents, équipement de plaque), règles validées
+14. 🟡 **Campagne** : étape A (système, dialogues, niveaux, chapitre 1) jouable ; étapes B (chapitre 2) et C (chapitre 3, Hiérophante) à faire
 
 ### Périmètre du prototype ✅
 

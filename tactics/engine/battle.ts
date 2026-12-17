@@ -1,6 +1,7 @@
 import { ABILITIES, K, REACTIONS, TIME_COST } from '../data/abilities';
 import { TEMPLATES } from '../data/units';
-import { defaultLoadout, gearTotals } from '../data/items';
+import { PERKS, defaultLoadout, gearTotals } from '../data/items';
+import { MAX_LEVEL, kitAt } from '../data/levels';
 import { RESOURCE_MAX } from '../data/talents';
 import { keyScale } from '../data/dungeon';
 import { STATUS_INFO } from '../data/statuses';
@@ -101,7 +102,7 @@ export class Battle {
     const s: BattleState = {
       encounterId: enc.id, width: enc.width, height: enc.height, blocked, braziers,
       units: [], zones: [], time: 0, currentId: null, momentum: 0, rng: seed >>> 0 || 1,
-      outcome: 'ongoing', turn: 0, seq: 0, difficulty: mythic ? 'normal' : difficulty, mythic, downs: 0, revivesLeft: enc.revives,
+      outcome: 'ongoing', turn: 0, seq: 0, difficulty: mythic ? 'normal' : difficulty, mythic, downs: 0, revivesLeft: enc.revives, enemyScale: enc.enemyScale,
     };
     const b = new Battle(s);
     const kindOf = (key: string) => loadouts[key]?.kind ?? key;
@@ -122,10 +123,12 @@ export class Battle {
 
   spawn(kind: string, pos: Pos, id: string, nextAt?: number, loadout?: HeroLoadout): Unit {
     const t = TEMPLATES[kind];
-    const f = t.team === 'enemy' ? DIFFICULTY[this.s.difficulty].enemy * this.affixScale(!!t.boss) : loadout?.scale ?? 1;
+    const f = t.team === 'enemy' ? DIFFICULTY[this.s.difficulty].enemy * this.affixScale(!!t.boss) * (this.s.enemyScale ?? 1) : loadout?.scale ?? 1;
     const scale = (v: number) => Math.round(v * f);
     const g = gearTotals(loadout?.items ?? []);
-    const talents = [...(loadout?.talents ?? [])];
+    // niveau du champion : kit limité (capacités, réactions, rangs de talents, légendaires)
+    const kit = loadout?.level !== undefined && loadout.level < MAX_LEVEL ? kitAt(kind, loadout.level) : null;
+    const talents = [...(loadout?.talents ?? [])].slice(0, kit ? kit.talentRanks : undefined);
     const bot = loadout?.scale ?? 1;
     const hp = scale(t.hp + g.hp);
     const u: Unit = {
@@ -135,12 +138,12 @@ export class Battle {
       mastery: Math.round(((t.mastery ?? 0) + g.mastery) * bot), versa: Math.round(((t.versa ?? 0) + g.versa) * bot),
       speed: (t.speed ?? 1) / (t.team === 'enemy' && this.affix('ferveur') ? 1.15 : 1),
       resource: t.resource ? { kind: t.resource.kind, cur: t.resource.start, max: talents.reduce((m, id) => RESOURCE_MAX[id] ?? m, t.resource.max) } : undefined,
-      abilities: [...t.abilities], reactions: [...(t.reactions ?? [])], cooldowns: {}, statuses: [],
+      abilities: kit ? kit.abilities : [...t.abilities], reactions: kit ? kit.reactions : [...(t.reactions ?? [])], cooldowns: {}, statuses: [],
       nextAt: nextAt ?? t.initiative + this.s.units.length * 0.01, armed: null, cast: null,
       state: 'alive', downedTurns: 0, intent: null,
       rupture: t.boss ? { cur: 0, max: t.ruptureMax ?? 100 } : undefined, boss: t.boss, ai: t.ai, aiState: {},
       moved: false, actions: 0, usedTier: null, momentumUsed: false, sanctioned: false, turnCount: 0,
-      talents, perks: (loadout?.items ?? []).map(i => i.perk).filter((p): p is string => !!p),
+      talents, perks: (loadout?.items ?? []).map(i => i.perk).filter((p): p is string => !!p && !(kit && !kit.legendary && PERKS[p]?.legendary)),
     };
     if (kind === 'paladin') u.statuses.push({ id: 'auraRempart', turns: 999 });
     this.s.units.push(u);

@@ -145,6 +145,8 @@ export interface HeroLoadout {
   /** Champion d'ami : sa classe (la clé du groupe est alors « ami-<id> ») et son nom affiché. */
   kind?: string;
   name?: string;
+  /** Niveau du champion (1 à 10) : limite les capacités, réactions, talents et légendaires ; 10 si absent. */
+  level?: number;
 }
 
 export interface Zone {
@@ -170,6 +172,8 @@ export interface EncounterDef {
   /** Relèvements permis pour tout le groupe (Relever, Renaissance) ; illimité si absent. */
   revives?: number;
   boss?: boolean;
+  /** Multiplicateur des PV et de la puissance des ennemis (combats de campagne). */
+  enemyScale?: number;
 }
 
 export interface BattleState {
@@ -192,6 +196,8 @@ export interface BattleState {
   downs: number;           // héros tombés à terre pendant ce combat
   /** Relèvements restants (Relever, Renaissance) ; illimité si absent. */
   revivesLeft?: number;
+  /** Multiplicateur des ennemis propre à la rencontre (campagne). */
+  enemyScale?: number;
 }
 
 export interface MythicMods { level: number; affixes: string[] }

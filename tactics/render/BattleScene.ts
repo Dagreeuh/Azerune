@@ -64,7 +64,7 @@ const INTENT_ICON: Record<string, string> = {
 };
 
 /** Rencontres de boss : sol de cendres, salle plus sombre. */
-const ASH = new Set(['gardienne', 'geolier', 'forgeronne', 'avatar']);
+const ASH = new Set(['gardienne', 'geolier', 'forgeronne', 'avatar', 'c1-gardienne']);
 
 export class BattleScene extends Phaser.Scene {
   b!: Battle;
