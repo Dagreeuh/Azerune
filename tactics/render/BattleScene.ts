@@ -64,7 +64,7 @@ const INTENT_ICON: Record<string, string> = {
 };
 
 /** Rencontres de boss : sol de cendres, salle plus sombre. */
-const ASH = new Set(['gardienne', 'geolier', 'forgeronne', 'avatar', 'c1-gardienne']);
+const ASH = new Set(['gardienne', 'geolier', 'forgeronne', 'avatar', 'c1-gardienne', 'c2-geolier', 'c2-pont']);
 
 export class BattleScene extends Phaser.Scene {
   b!: Battle;
@@ -346,6 +346,17 @@ export class BattleScene extends Phaser.Scene {
     const live = new Set(this.b.s.zones.map(z => z.id));
     for (const [id, objs] of this.zoneFx) if (!live.has(id)) { objs.forEach(o => o.destroy()); this.zoneFx.delete(id); }
     for (const z of this.b.s.zones) {
+      if (z.kind === 'alerte') {
+        // ligne de feu annoncée : cases rouges hachurées
+        for (const c of z.cells) {
+          const x = this.ox + c.x * T, y = this.oy + c.y * T;
+          this.zoneG.fillStyle(0xff2a1f, 0.16).fillRect(x + 1, y + 1, T - 2, T - 2);
+          this.zoneG.lineStyle(2, 0xff5d3d, 0.8).strokeRect(x + 3, y + 3, T - 6, T - 6);
+          this.zoneG.lineStyle(1, 0xff5d3d, 0.45);
+          for (let i = 6; i < T; i += 8) this.zoneG.lineBetween(x + i, y + 3, x + 3, y + i);
+        }
+        continue;
+      }
       const col = z.kind === 'fire' ? 0xff5a1f : z.kind === 'sanctuaire' ? 0xffe680 : z.kind === 'piege' ? 0x5fa8d3 : z.kind === 'ronces' ? 0x4d7c0f : z.kind === 'sacre' ? 0xffc94d : 0x9fd8ff;
       for (const c of z.cells) {
         const x = this.ox + c.x * T, y = this.oy + c.y * T;

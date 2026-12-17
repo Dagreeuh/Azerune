@@ -185,14 +185,15 @@ export const ART: Record<string, Art> = {
     pal: { c: '#3b6fa8', C: '#bff4ff', w: '#e8e0c8', b: '#5a5560', k: '#3a2a1e' },
   },
   chasseur: {
+    // elfe nocturne : oreilles longues, peau lavande, cheveux argentés, yeux pâles
     rows: [
       '................',
-      '......gggg......',
-      '.....gggggg...w.',
-      '....ggffffgg..w.',
-      '....gfeffefg.wW.',
-      '.....ffffff..wW.',
-      '....mmmmmmmm.wW.',
+      '......hhhh....w.',
+      '.....hhhhhh...Ww',
+      '..f.hhffffhh.fWw',
+      '...fhfeffefhf.Ww',
+      '....hffffffh..Ww',
+      '....hhmmmmhh..Ww',
       '..a.mlllllmm..w.',
       '.aaamllcllmmf.w.',
       '..a.mlllllm.....',
@@ -203,7 +204,7 @@ export const ART: Record<string, Art> = {
       '....kkk..kkk....',
       '................',
     ],
-    pal: { g: '#3f6b2e', f: SKIN, e: '#2b2340', m: '#8a8f98', l: '#5b4632', c: '#c9a46a', b: '#3a2a1e', k: '#2a1f18', a: '#cfd6de', w: '#8a6240', W: '#e8e0c8' },
+    pal: { h: '#dfe6f2', f: '#b49ad6', e: '#bff4ff', m: '#4f7a5a', l: '#2f4a3c', c: '#c9a46a', b: '#2a1f18', k: '#1e1a24', a: '#cfd6de', w: '#6b4a2f', W: '#e8e0c8' },
   },
   fauve: {
     rows: [

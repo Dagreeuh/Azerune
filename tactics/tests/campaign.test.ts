@@ -4,7 +4,7 @@ import { defaultLoadout, makeItem } from '../data/items';
 import { classAbilities, kitAt, unlockLevel } from '../data/levels';
 import { Battle } from '../engine/battle';
 import { playHeroTurn } from '../sim/bot';
-import { buyBot, campaignNext, campaignParty, chooseMain, companionNeeded, heroicUnlocked, loadProfile, loadouts, mythicUnlocked, settleCampaign, skipCampaign } from '../render/profile';
+import { buyBot, campaignNext, campaignParty, chooseMain, companionNeeded, heroicUnlocked, loadProfile, loadouts, mythicUnlocked, raidUnlocked, settleCampaign, skipCampaign } from '../render/profile';
 
 describe('Niveaux de champion', () => {
   it('débloquent capacités, réactions (interruption d’abord), talents et légendaires', () => {
@@ -83,19 +83,24 @@ describe('Campagne', () => {
     const f2 = campaignNext(p)!;
     expect(companionNeeded(p, f2)).toBe('healer');
     expect(heroicUnlocked(p)).toBe(false);
-    for (const f of CAMPAIGN.slice(1)) { if (companionNeeded(p, f)) buyBot(p, companionNeeded(p, f) === 'healer' ? 'pretre' : 'voleur'); settleCampaign(p, f, true); }
+    for (const f of CAMPAIGN.slice(1).filter(f => f.chapter === 1)) { if (companionNeeded(p, f)) buyBot(p, companionNeeded(p, f) === 'healer' ? 'pretre' : 'voleur'); settleCampaign(p, f, true); }
     expect(p.level).toBe(4);
     expect(heroicUnlocked(p)).toBe(true);
     expect(mythicUnlocked(p)).toBe(false);
     expect(p.party).toHaveLength(4);
+    // chapitre 2 : plus de compagnon, niveaux 5 à 7, Mythique+ débloqué ; le raid reste fermé
+    for (const f of CAMPAIGN.filter(f => f.chapter === 2)) { expect(companionNeeded(p, f)).toBeNull(); settleCampaign(p, f, true); }
+    expect(p.level).toBe(7);
+    expect(mythicUnlocked(p)).toBe(true);
+    expect(raidUnlocked(p)).toBe(false);
     skipCampaign(p);
     expect(p.level).toBe(10);
     expect(mythicUnlocked(p)).toBe(true);
   });
 
-  it('chaque combat du chapitre 1 se joue jusqu’au bout au pilote automatique, au bon niveau', () => {
+  it('chaque combat de la campagne se joue jusqu’au bout au pilote automatique, au bon niveau', () => {
     const parties = [['mage', 'guerrier'], ['mage', 'guerrier', 'pretre'], ['mage', 'guerrier', 'pretre', 'voleur']];
-    const levels = [1, 2, 2, 3, 3];
+    const levels = [1, 2, 2, 3, 3, 4, 4, 5, 5, 6];
     CAMPAIGN.forEach((f, i) => {
       const party = parties[Math.min(2, f.size - 2)];
       const lo = Object.fromEntries(party.map(k => [k, { ...defaultLoadout(k), level: levels[i] }]));
@@ -105,5 +110,46 @@ describe('Campagne', () => {
       while (b.s.outcome === 'ongoing' && g++ < 400) playHeroTurn(b);
       expect(b.s.outcome, f.id).not.toBe('ongoing');
     });
+  });
+
+  it('limite de tours : dépassée, le combat est perdu', () => {
+    const f = CAMPAIGN.find(c => c.id === 'c2-rituel')!;
+    const party = ['mage', 'guerrier', 'pretre', 'voleur'];
+    const b = Battle.create({ ...f.encounter, turnLimit: 1 }, 3, 'normal', {}, undefined, party);
+    b.start();
+    let g = 0;
+    while (b.s.outcome === 'ongoing' && g++ < 400) playHeroTurn(b);
+    expect(b.s.outcome).toBe('defeat');
+    expect(b.s.time).toBeGreaterThan(100);
+  });
+
+  it('braseros : la ligne annoncée jaillit un tour plus tard, brûle les héros dessus et annonce la suivante', () => {
+    const f = CAMPAIGN.find(c => c.id === 'c2-pont')!;
+    const b = Battle.create(f.encounter, 3, 'normal', {}, undefined, ['mage', 'guerrier', 'pretre', 'voleur']);
+    b.start();
+    const alerte = b.s.zones.find(z => z.kind === 'alerte')!;
+    expect(alerte.cells.every(c => c.x === 6)).toBe(true);
+    const mage = b.unit('mage')!;
+    mage.pos = { ...alerte.cells[2] };
+    const hp = mage.hp;
+    let g = 0;
+    while (b.s.time < 100 && b.s.outcome === 'ongoing' && g++ < 50) b.endTurn();
+    expect(b.s.zones.some(z => z.kind === 'fire' && z.ownerId === 'brasero')).toBe(true);
+    expect(b.s.zones.find(z => z.kind === 'alerte')!.cells[0].x).toBe(9);
+    expect(mage.hp).toBeLessThan(hp);
+  });
+
+  it('le Geôlier s’enfuit sous 30 % de ses PV : victoire', () => {
+    const f = CAMPAIGN.find(c => c.id === 'c2-geolier')!;
+    const b = Battle.create(f.encounter, 3, 'normal', {}, undefined, ['mage', 'guerrier', 'pretre', 'voleur']);
+    b.start();
+    const boss = b.alive('enemy').find(e => e.boss)!;
+    boss.hp = Math.floor(boss.maxHp * 0.31);
+    b.checkOutcome();
+    expect(b.s.outcome).toBe('ongoing');
+    boss.hp = Math.floor(boss.maxHp * 0.29);
+    b.checkOutcome();
+    expect(b.s.outcome).toBe('victory');
+    expect(boss.state).toBe('dead');
   });
 });

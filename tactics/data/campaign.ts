@@ -1,10 +1,11 @@
 // Campagne « Les Marches en feu » : chapitres, combats, compagnons et dialogues (GDD, « Campagne »).
 import type { EncounterDef } from '../engine/types';
 import { ENCOUNTERS } from './encounters';
+import { RAID_BOSSES } from './raid';
 import { TEMPLATES } from './units';
 
 // ───────────────────────── personnages ─────────────────────────
-export type Speaker = 'champion' | 'compagnon' | 'ysolde' | 'aubin' | 'nell' | 'hierophante' | 'gardienne';
+export type Speaker = 'champion' | 'compagnon' | 'ysolde' | 'aubin' | 'nell' | 'hierophante' | 'gardienne' | 'geolier';
 /** Côté de la boîte de dialogue : le groupe à gauche, les autres à droite (or : alliés, rouge : ennemis). */
 export const CAST: Record<Exclude<Speaker, 'champion' | 'compagnon'>, { name: string; side: 'npc' | 'foe' }> = {
   ysolde: { name: 'Commandante Ysolde Ferrand', side: 'npc' },
@@ -12,6 +13,7 @@ export const CAST: Record<Exclude<Speaker, 'champion' | 'compagnon'>, { name: st
   nell: { name: 'Nell la Fouine', side: 'npc' },
   hierophante: { name: 'Hiérophante Cendrelame', side: 'foe' },
   gardienne: { name: 'La Gardienne des Cendres', side: 'foe' },
+  geolier: { name: 'Le Geôlier écarlate', side: 'foe' },
 };
 
 /** Une réplique. Dans le texte : {nom} (pseudo du champion), {classe} (sa classe), {compagnon} (classe du compagnon). */
@@ -44,7 +46,7 @@ export const COMPANION_GREETING: Record<CompanionRole, string> = {
 export interface Chapter { n: number; title: string; levels: string; unlock: string; ready: boolean }
 export const CHAPTERS: Chapter[] = [
   { n: 1, title: 'Le col des Marches', levels: '1 → 4', unlock: 'le mode Héroïque', ready: true },
-  { n: 2, title: 'Le Bastion des Cendres', levels: '4 → 7', unlock: 'le Mythique+', ready: false },
+  { n: 2, title: 'Le Bastion des Cendres', levels: '4 → 7', unlock: 'le Mythique+', ready: true },
   { n: 3, title: 'Les Profondeurs', levels: '7 → 10', unlock: 'le raid', ready: false },
 ];
 
@@ -102,6 +104,79 @@ const GUET: EncounterDef = {
   ],
   heroes: { guerrier: { x: 2, y: 4 }, voleur: { x: 2, y: 5 }, pretre: { x: 0, y: 4 }, mage: { x: 0, y: 3 } },
   enemies: [{ kind: 'brute', pos: { x: 8, y: 4 } }, { kind: 'rodeur', pos: { x: 9, y: 2 } }, { kind: 'rodeur', pos: { x: 9, y: 6 } }],
+};
+
+// ───────────────────────── chapitre 2 : cartes ─────────────────────────
+const SLOTS4 = (y: number) => ({ guerrier: { x: 2, y }, voleur: { x: 2, y: y + 1 }, pretre: { x: 0, y: y + 1 }, mage: { x: 0, y } });
+
+const RAVIN: EncounterDef = {
+  id: 'c2-piste', name: 'Le ravin', subtitle: 'Des rôdeurs escortent les cendres vers l’est.', width: 12, height: 9,
+  map: [
+    '....##......',
+    '.....#......',
+    '............',
+    '..#.....#...',
+    '............',
+    '..#.....#...',
+    '............',
+    '.....#......',
+    '....##......',
+  ],
+  heroes: SLOTS4(4),
+  enemies: [{ kind: 'rodeur', pos: { x: 10, y: 1 } }, { kind: 'rodeur', pos: { x: 9, y: 4 } }, { kind: 'rodeur', pos: { x: 10, y: 7 } }, { kind: 'pyromancien', pos: { x: 11, y: 4 } }],
+};
+
+const COUR: EncounterDef = {
+  id: 'c2-acolytes', name: 'La cour du Bastion', subtitle: 'Deux acolytes soignent une brute et un pyromancien.', width: 12, height: 9,
+  map: [
+    '............',
+    '.........B..',
+    '...#........',
+    '............',
+    '............',
+    '............',
+    '...#........',
+    '.........B..',
+    '............',
+  ],
+  heroes: SLOTS4(3),
+  enemies: [{ kind: 'brute', pos: { x: 8, y: 4 } }, { kind: 'acolyte', pos: { x: 10, y: 2 } }, { kind: 'acolyte', pos: { x: 10, y: 6 } }, { kind: 'pyromancien', pos: { x: 11, y: 4 } }],
+};
+
+const RITUEL: EncounterDef = {
+  id: 'c2-rituel', name: 'La salle du rituel', subtitle: 'Arrêtez le rituel avant la fin de la limite de tours.', width: 13, height: 9,
+  map: [
+    '.............',
+    '....#....B...',
+    '.............',
+    '.............',
+    '.......#.....',
+    '.............',
+    '.............',
+    '....#....B...',
+    '.............',
+  ],
+  heroes: SLOTS4(4),
+  enemies: [{ kind: 'brute', pos: { x: 8, y: 3 } }, { kind: 'pyromancien', pos: { x: 11, y: 2 } }, { kind: 'pyromancien', pos: { x: 11, y: 6 } }, { kind: 'acolyte', pos: { x: 12, y: 4 } }, { kind: 'rodeur', pos: { x: 9, y: 6 } }],
+};
+
+/** Colonnes du pont où les braseros font jaillir le feu, dans l'ordre. */
+const PONT_LIGNES = [6, 9, 5, 8, 7, 10].map(x => Array.from({ length: 7 }, (_, y) => ({ x, y })).filter(p => !((p.y === 0 || p.y === 6) && (p.x === 3 || p.x === 10))));
+const PONT: EncounterDef = {
+  id: 'c2-pont', name: 'Le pont des braises', subtitle: 'Les braseros font jaillir des lignes de feu : quittez les cases rouges.', width: 14, height: 7,
+  map: [
+    '...B......B...',
+    '..............',
+    '......#.......',
+    '..............',
+    '.......#......',
+    '..............',
+    '...B......B...',
+  ],
+  heroes: SLOTS4(2),
+  enemies: [{ kind: 'brute', pos: { x: 11, y: 3 } }, { kind: 'rodeur', pos: { x: 12, y: 1 } }, { kind: 'rodeur', pos: { x: 12, y: 5 } }, { kind: 'pyromancien', pos: { x: 13, y: 3 } }],
+  fireLines: PONT_LIGNES,
+  fireDamage: 60,
 };
 
 export const CAMPAIGN: CampaignFight[] = [
@@ -184,10 +259,87 @@ export const CAMPAIGN: CampaignFight[] = [
       { who: 'aubin', text: 'Elle ne plaît à personne. C’est pour ça qu’elle est encore en vie.' },
     ],
   },
+  // ───────────────────────── chapitre 2 : le Bastion des Cendres ─────────────────────────
+  {
+    id: 'c2-piste', chapter: 2, n: 6, title: 'Sur la piste', lesson: 'Protéger le soigneur : les rôdeurs visent le plus fragile', size: 4, levelUp: false, rewardAs: 'forge',
+    encounter: camp(RAVIN, 'c2-piste', 1.15),
+    intro: [
+      { who: 'nell', text: 'Alors c’est vous, le groupe dont tout le monde parle ? Je vous imaginais plus grands. Nell. On m’appelle la Fouine, et non, ce n’est pas affectueux.' },
+      { who: 'ysolde', text: 'Nell connaît chaque sentier jusqu’au Bastion. Elle connaît aussi chaque prix, alors je l’ai payée d’avance.' },
+      { who: 'nell', text: 'Les cendres filent vers l’est, et des rôdeurs les escortent. Ils iront chercher votre soigneur en premier. C’est ce que je ferais.' },
+      { who: 'aubin', text: 'Gardez le soigneur derrière le tank, et le tank entre eux et lui. Un rôdeur qui doit contourner un pilier passe son tour à marcher.' },
+    ],
+    outro: [
+      { who: 'nell', text: 'Pas mal. Vous avez gardé tous vos membres, c’est déjà mieux que la dernière équipe.' },
+      { who: 'champion', text: 'La dernière équipe ?' },
+      { who: 'nell', text: 'Je ne parle pas des morts, ça porte malheur. Le Bastion est derrière la crête.' },
+    ],
+  },
+  {
+    id: 'c2-acolytes', chapter: 2, n: 7, title: 'Les acolytes', lesson: 'Priorités, Affaibli, couper les soins ennemis', size: 4, levelUp: true, rewardAs: 'forge',
+    encounter: camp(COUR, 'c2-acolytes', 1.3),
+    intro: [
+      { who: 'nell', text: 'La cour du Bastion. Deux acolytes : tant qu’ils prient, ils recousent leurs amis plus vite que vous ne les découpez.' },
+      { who: 'aubin', text: 'Priorité aux acolytes. Interrompez leurs soins, affaiblissez la brute pour qu’elle frappe moins fort, et ne vous acharnez pas sur ce qui guérit.' },
+      { who: 'champion', text: 'Frapper d’abord ceux qui soignent. Noté.' },
+      { who: 'nell', text: 'Ne le répétez pas trop fort devant votre soigneur.' },
+    ],
+    outro: [
+      { who: 'ysolde', text: 'La cour est à nous. Les portes intérieures sont scellées, et derrière, on chante.' },
+      { who: 'aubin', text: 'Ce n’est pas un chant. C’est un compte à rebours.' },
+    ],
+  },
+  {
+    id: 'c2-rituel', chapter: 2, n: 8, title: 'Course contre la montre', lesson: 'Limite de tours : préparation au Mythique+', size: 4, levelUp: false, rewardAs: 'forge',
+    encounter: { ...camp(RITUEL, 'c2-rituel', 1.2), turnLimit: 16 },
+    intro: [
+      { who: 'aubin', text: 'Le rituel est en cours. La barre de tours, à droite, dit combien de temps il vous reste. Au-delà, il sera achevé.' },
+      { who: 'nell', text: 'Et « achevé », dans la bouche d’un culte du feu, ce n’est jamais une bonne nouvelle.' },
+      { who: 'ysolde', text: 'Pas de détour, pas d’hésitation. Les actions Rapides vous font rejouer plus tôt : c’est le moment de vous en souvenir.' },
+    ],
+    outro: [
+      { who: 'aubin', text: 'Interrompu à temps. Enfin, presque : quelqu’un a déjà emporté ce qu’ils invoquaient.' },
+      { who: 'nell', text: 'Des traces vers le pont des braises. Lourdes. Avec des chaînes.' },
+      { who: 'ysolde', text: 'Le Geôlier. Évidemment.' },
+    ],
+  },
+  {
+    id: 'c2-pont', chapter: 2, n: 9, title: 'Le pont des braises', lesson: 'Terrain dangereux : lignes de feu annoncées', size: 4, levelUp: true, rewardAs: 'forge',
+    encounter: camp(PONT, 'c2-pont', 1.3),
+    intro: [
+      { who: 'nell', text: 'Le pont des braises. Les braseros crachent une ligne de feu, toujours un tour après s’être allumés. Les cases rouges, c’est là qu’il va tomber.' },
+      { who: 'aubin', text: 'Lisez le sol comme vous lisez les intentions ennemies. Le feu prévient toujours. Contrairement aux gens.' },
+      { who: 'champion', text: 'Et les cultistes ?' },
+      { who: 'nell', text: 'Eux, leur feu ne les brûle pas. Injuste, je sais.' },
+    ],
+    outro: [
+      { who: 'ysolde', text: 'Le Geôlier est au bout du pont, dans la prison du Bastion. Il garde quelque chose, ou quelqu’un.' },
+      { who: 'nell', text: 'Les deux. C’est un geôlier.' },
+    ],
+  },
+  {
+    id: 'c2-geolier', chapter: 2, n: 10, title: 'Le Geôlier écarlate', lesson: 'Boss : se grouper sous la Chaîne, s’écarter de la Marque', size: 4, levelUp: true, rewardAs: 'gardienne',
+    encounter: { ...camp(RAID_BOSSES[0], 'c2-geolier', 0.58), revives: undefined, fleeAt: 0.3, subtitle: 'Groupez-vous sous la Chaîne brûlante, écartez-vous de la Marque. Il s’enfuit à 30 % de ses PV.' },
+    intro: [
+      { who: 'geolier', text: 'Encore des prisonniers. Le maître sera content : il n’y en a jamais assez pour le Brasier.' },
+      { who: 'aubin', text: 'Sa Chaîne brûlante se partage entre les héros proches de sa cible : groupez-vous pour l’encaisser. Sa Marque d’isolement, elle, frappe les voisins du marqué : écartez-vous de lui.' },
+      { who: 'ysolde', text: 'Se grouper, s’écarter. Il suffit de ne pas se tromper de moment.' },
+    ],
+    bossHalf: [
+      { who: 'geolier', text: 'Vous brisez mes chaînes ? J’en ai d’autres. Le maître en forge chaque nuit.' },
+      { who: 'champion', text: 'Alors on viendra voir la forge.' },
+    ],
+    outro: [
+      { who: 'geolier', text: 'Le rituel a commencé, {classe}. Vous arrivez trop tard, comme tous les autres.' },
+      { who: 'hierophante', text: 'Laisse-les, Geôlier. Qu’ils descendent. Le Brasier a faim de ceux qui croient pouvoir l’éteindre.' },
+      { who: 'nell', text: 'Il a filé par les sous-sols. Le Bastion en est truffé : je peux vous y guider. Contre un supplément.' },
+      { who: 'aubin', text: 'Ses couloirs se repeuplent chaque nuit. De quoi s’entraîner, chrono en main : c’est ce que les vétérans appellent le Mythique+.' },
+    ],
+  },
 ];
 
 export const FIGHT_BY_ID: Record<string, CampaignFight> = Object.fromEntries(CAMPAIGN.map(f => [f.id, f]));
 /** Rencontres de campagne, par identifiant (pour le moteur et le rendu). */
 export const CAMPAIGN_ENCOUNTERS: Record<string, EncounterDef> = Object.fromEntries(CAMPAIGN.map(f => [f.id, f.encounter]));
 /** Dernier combat de chaque chapitre : sa victoire débloque un mode. */
-export const CHAPTER_END: Record<number, string> = { 1: 'c1-gardienne' };
+export const CHAPTER_END: Record<number, string> = { 1: 'c1-gardienne', 2: 'c2-geolier' };

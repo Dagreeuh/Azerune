@@ -165,6 +165,7 @@ function danger(b: Battle, p: Pos, u: Unit): number {
   let d = 0;
   for (const e of b.alive('enemy')) if (e.cast && e.cast.abilityId !== 'chaineBrulante' && e.cast.cells.some(c => eq(c, p))) d += 60;
   if (b.zonesAt(p, 'fire').length) d += 30;
+  if (b.zonesAt(p, 'alerte').length) d += 45;
   const others = b.heroes().filter(h => h.id !== u.id);
   // Marque d'isolement : s'écarter du héros marqué (ou des autres si c'est soi)
   // Paladin : au contact du boss (ou d'un ennemi qui vise un allié) pour le retenir, et des alliés dans son aura

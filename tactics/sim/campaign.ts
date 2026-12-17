@@ -12,7 +12,7 @@ let level = 1;
 for (const f of CAMPAIGN) {
   if (only && f.id !== only) { if (f.levelUp) level++; continue; }
   const rows: string[] = [];
-  let wins = 0, total = 0, turns = 0, downs = 0;
+  let wins = 0, total = 0, turns = 0, downs = 0, time = 0, maxTime = 0;
   for (const main of MAINS) {
     let w = 0;
     for (let seed = 1; seed <= n; seed++) {
@@ -30,11 +30,11 @@ for (const f of CAMPAIGN) {
       let g = 0;
       while (b.s.outcome === 'ongoing' && g++ < 500) playHeroTurn(b);
       if (b.s.outcome === 'victory') w++;
-      turns += b.s.turn; downs += b.s.downs; total++;
+      turns += b.s.turn; downs += b.s.downs; total++; time += b.s.time / 100; maxTime = Math.max(maxTime, b.s.time / 100);
     }
     wins += w;
     rows.push(`${main} ${w}/${n}`);
   }
-  console.log(`${f.n}. ${f.title} (niv. ${level}, ${f.size} héros, ennemis ×${f.encounter.enemyScale}) : ${wins}/${total} · tours ${(turns / total).toFixed(0)} · à terre ${(downs / total).toFixed(1)}\n   ${rows.join(' · ')}`);
+  console.log(`${f.n}. ${f.title} (niv. ${level}, ${f.size} héros, ennemis ×${f.encounter.enemyScale}) : ${wins}/${total} · tours ${(turns / total).toFixed(0)} · à terre ${(downs / total).toFixed(1)} · temps ${(time / total).toFixed(1)} (max ${maxTime.toFixed(1)})${f.encounter.turnLimit ? ` / limite ${f.encounter.turnLimit}` : ''}\n   ${rows.join(' · ')}`);
   if (f.levelUp) level++;
 }

@@ -3,7 +3,7 @@ import { TEMPLATES } from '../data/units';
 import { PERKS, defaultLoadout, gearTotals } from '../data/items';
 import { MAX_LEVEL, kitAt } from '../data/levels';
 import { RESOURCE_MAX } from '../data/talents';
-import { keyScale } from '../data/dungeon';
+import { TIME_PER_TURN, keyScale } from '../data/dungeon';
 import { STATUS_INFO } from '../data/statuses';
 import { planIntent, runAI } from './ai';
 import { DIRS, areaCells, dist, eq, hasLos, idx, inBounds, isBlocked, opposite, reachable, unitAt } from './grid';
@@ -103,6 +103,7 @@ export class Battle {
       encounterId: enc.id, width: enc.width, height: enc.height, blocked, braziers,
       units: [], zones: [], time: 0, currentId: null, momentum: 0, rng: seed >>> 0 || 1,
       outcome: 'ongoing', turn: 0, seq: 0, difficulty: mythic ? 'normal' : difficulty, mythic, downs: 0, revivesLeft: enc.revives, enemyScale: enc.enemyScale,
+      turnLimit: enc.turnLimit, fleeAt: enc.fleeAt, fire: enc.fireLines?.length ? { lines: enc.fireLines, idx: 0, dmg: enc.fireDamage ?? 60 } : undefined,
     };
     const b = new Battle(s);
     const kindOf = (key: string) => loadouts[key]?.kind ?? key;
@@ -254,6 +255,7 @@ export class Battle {
   // ───────────────────────── déroulement ─────────────────────────
   start(): BattleEvent[] {
     for (const e of this.alive('enemy')) planIntent(this, e);
+    this.announceFire();
     this.advance();
     return this.flush();
   }
@@ -285,6 +287,12 @@ export class Battle {
   private startTurn(u: Unit): boolean {
     const s = this.s;
     s.time = u.nextAt; s.currentId = u.id; s.turn++; u.turnCount++;
+    if (s.turnLimit && s.time / TIME_PER_TURN > s.turnLimit) {
+      s.outcome = 'defeat';
+      this.emit({ t: 'log', text: 'Trop tard : la limite de tours est dépassée.' });
+      this.emit({ t: 'end', outcome: 'defeat' });
+      return false;
+    }
     u.moved = false; u.actions = 1; u.usedTier = null; u.momentumUsed = false; u.sanctioned = false; u.armed = null;
     u.aiState.moveLen = 0;
     u.aiState.turnRange = 0;
@@ -402,12 +410,40 @@ export class Battle {
       if (z.expiresAt <= this.s.time) {
         this.s.zones = this.s.zones.filter(o => o !== z);
         this.emit({ t: 'zoneRemove', zoneId: z.id });
+        if (z.kind === 'alerte') this.eruptFire(z);
       }
     }
   }
 
+  /** Braseros : la ligne suivante est annoncée (zone d'alerte) et jaillit un tour plus tard. */
+  private announceFire() {
+    const f = this.s.fire;
+    if (!f || this.s.outcome !== 'ongoing') return;
+    const cells = f.lines[f.idx++ % f.lines.length];
+    const z: Zone = { id: `z${++this.s.seq}`, kind: 'alerte', cells: cells.map(c => ({ ...c })), expiresAt: this.s.time + TIME_PER_TURN, value: f.dmg, ownerId: 'brasero', team: 'enemy' };
+    this.s.zones.push(z);
+    this.emit({ t: 'zoneAdd', zone: z });
+  }
+
+  private eruptFire(z: Zone) {
+    for (const u of this.s.units.filter(o => o.state === 'alive' && o.team === 'hero' && z.cells.some(c => eq(c, o.pos)))) {
+      this.as('brasero', () => this.hit(null, u, 0, { raw: z.value, noCrit: true, kind: 'fire' }));
+    }
+    const f: Zone = { id: `z${++this.s.seq}`, kind: 'fire', cells: z.cells, expiresAt: this.s.time + TIME_PER_TURN, value: K.feuAuSol, ownerId: 'brasero', team: 'enemy' };
+    this.s.zones.push(f);
+    this.emit({ t: 'zoneAdd', zone: f });
+    this.announceFire();
+    this.checkOutcome();
+  }
+
   checkOutcome() {
     if (this.s.outcome !== 'ongoing') return;
+    // fuite du boss : tous les ennemis quittent le combat
+    const boss = this.s.fleeAt ? this.alive('enemy').find(e => e.boss) : undefined;
+    if (boss && boss.hp <= boss.maxHp * this.s.fleeAt!) {
+      this.emit({ t: 'log', text: `${boss.name} s’enfuit !` });
+      for (const e of this.alive('enemy')) { e.state = 'dead'; e.cast = null; this.emit({ t: 'despawn', unitId: e.id }); }
+    }
     if (this.alive('enemy').length === 0) this.s.outcome = 'victory';
     else if (this.heroes().length === 0) this.s.outcome = 'defeat';
     if (this.s.outcome !== 'ongoing') this.emit({ t: 'end', outcome: this.s.outcome });

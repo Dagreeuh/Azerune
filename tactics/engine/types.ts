@@ -151,7 +151,7 @@ export interface HeroLoadout {
 
 export interface Zone {
   id: string;
-  kind: 'fire' | 'sanctuaire' | 'grele' | 'piege' | 'ronces' | 'sacre';
+  kind: 'fire' | 'sanctuaire' | 'grele' | 'piege' | 'ronces' | 'sacre' | 'alerte';
   cells: Pos[];
   expiresAt: number;
   value: number;
@@ -174,6 +174,13 @@ export interface EncounterDef {
   boss?: boolean;
   /** Multiplicateur des PV et de la puissance des ennemis (combats de campagne). */
   enemyScale?: number;
+  /** Limite de tours (temps de la frise, comme en Mythique+) : au-delà, défaite. */
+  turnLimit?: number;
+  /** Lignes de feu des braseros, annoncées un tour à l'avance, à tour de rôle ; dégâts bruts aux héros. */
+  fireLines?: Pos[][];
+  fireDamage?: number;
+  /** Le boss s'enfuit (victoire) sous cette part de ses PV. */
+  fleeAt?: number;
 }
 
 export interface BattleState {
@@ -198,6 +205,9 @@ export interface BattleState {
   revivesLeft?: number;
   /** Multiplicateur des ennemis propre à la rencontre (campagne). */
   enemyScale?: number;
+  turnLimit?: number;
+  fire?: { lines: Pos[][]; idx: number; dmg: number };
+  fleeAt?: number;
 }
 
 export interface MythicMods { level: number; affixes: string[] }

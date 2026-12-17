@@ -10,7 +10,7 @@ export interface MeterLine { total: number; hits: number; crits: number; max: nu
 export interface MeterEntry { id: string; total: number; by: Record<string, MeterLine> }
 
 const EXTRA_NAME: Record<string, string> = {
-  feu: 'Feu au sol', saignement: 'Saignement', grele: 'Grêle', sanction: 'Zone de contrôle',
+  feu: 'Feu au sol', brasero: 'Ligne de feu', saignement: 'Saignement', grele: 'Grêle', sanction: 'Zone de contrôle',
   riposte: 'Riposte', tirCouverture: 'Tir de couverture', pulsation: 'Pulsations de totem', regeneration: 'Régénération', floraison: 'Floraison', coeurBraise: 'Cœur de braise', absorption: 'Boucliers (absorbé)', autre: 'Autre',
 };
 

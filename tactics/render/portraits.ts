@@ -54,16 +54,16 @@ const P: Record<string, Bust> = {
     pal: { a: '#24356e', A: '#1a2752', y: '#9fd8ff', u: '#3e66c4', U: '#2a4790', c: '#bff4ff', n: '#3a2c4a' },
   },
   chasseur: {
+    // elfe nocturne
     half: [
-      '................', '................', '............gggg', '..........gggggg', '.........ggggggg', '........gggGgggg',
-      '........ggGggggg', '........gGgkkkkk', '........gGkfffff', '........gGkfnnnf', '........gGkfweef', '........gGkfffff',
-      '........gGkffffF', '........gGkffmmm', '........gGkhhhhh', '.........gGkhhhh', '.......cWccWccWc', '.....cWcccWcccWc',
-      '...ccWcccccWcccc', '..llcccWcccccWcc', '.lllllcccccccccc', 'lllllllllggggggg', 'lllllllllggggggg', 'llllllllgggggggg',
-      'llllllllgggggggg', 'llllllllgggggggg', 'llllllllgggggggg', 'llllllllgggggggg', 'llllllllbbbbbbbb', 'llllllllgggggggg',
-      'llllllllgggggggg', 'llllllllgggggggg',
+      '................', '..........HHHHHH', '........HHhhhhhh', '.......Hhhhhhhhh', '......Hhhhhhhhhh', '......Hhhhhhhhhh',
+      '......Hhhhhhhhhh', '......Hhhhffffff', '.F....Hhhfffffff', '.FF...HhhfBBBfff', '..FF..HhhfEEFfff', '..fFF.HhhffffffF',
+      '...ffFHhhfffffff', '.....FHhhFffffmm', '......HhhhFfffff', '......HhhhhFFfff', '......HhhhhhhFFF', '.....Hhhhhhhh.FF',
+      '.....Hhhhhhhh.FF', '....HhhhhhhhggFF', '...HhhhhhhgGgggg', '..HhhhhhgGggcggg', '..HhhhgGglllllll', '.HhhhgGglllLllll',
+      '.hhhgGgllllLllll', 'hhhgGgllllLlllll', 'hhgGglllllLlllll', 'hgGgllllllLlllll', 'gGgcllllllLlllll', 'gGgcllllllLlllll',
+      'ggglllllllLlllll', 'ggglllllllLlllll',
     ],
-    pal: { g: '#3f6b2e', G: '#5a8f43', k: '#2a1f18', n: '#3a2a1e', h: '#9a7356', c: '#c9a46a', W: '#e8e0c8', l: '#5b4632', b: '#3a2a1e', a: '#cfd6de' },
-    fix: [[28, 15, 'a'], [28, 16, 'a']],
+    pal: { h: '#dfe6f2', H: '#a9b4cf', f: '#b49ad6', F: '#8f78b8', E: '#bff4ff', B: '#6e5a96', m: '#6e4f8f', l: '#3d5a4a', L: '#2f4a3c', c: '#c9a46a', C: '#8a6240', b: '#2a1f18', g: '#5a7a3a', G: '#3f5a28' },
   },
   chaman: {
     half: [
@@ -133,6 +133,30 @@ const P: Record<string, Bust> = {
     ],
     pal: { R: '#7a1c2a', r: '#a8323a', d: '#3d0f1a', M: '#cfc6bd', m: '#8f857c', E: '#ffb347', k: '#140c1c', g: '#e3b546', o: '#e3471c', f: '#ff7b1c' },
     fix: [[14, 15, 'm'], [14, 16, 'm'], [15, 15, 'k'], [15, 16, 'k']],
+  },
+  nell: {
+    half: [
+      '................', '................', '...........ooooo', '.........ooOOOOO', '........oOOOOOOO', '.......oOOOOOOOO',
+      '.......oOOrrrrrr', '......oOOrrrffff', '......oOOrffffff', '......oOrfnnnfff', '......oOrfweefff', '......oOrffffffF',
+      '......oOrfdfdffF', '......oOOffffffF', '......oOOFffffmm', '.......oOOFfffff', '.......oOOgFFFFf', '......oOOgggggFF',
+      '.....oOOgggGgggg', '....oOOOggggGggg', '...oOOOOlggggggg', '..oOOOOllllggggg', '.oOOOOlllllllggg', '.oOOOllllllLllll',
+      'oOOOOlllllllLlll', 'oOOOllllllllLlll', 'oOOOlllbllllLlll', 'oOOlllbbllllLlll', 'oOOllbllllllLlll', 'oOOlbbllllllLlll',
+      'oOOlbllllllLllll', 'oOOlllllllLlllll',
+    ],
+    pal: { o: '#3b2f25', O: '#5b4632', r: '#a8502a', d: '#c98a6a', g: '#3f6b4a', G: '#2f5238', l: '#4a3a2a', L: '#3a2c20', b: '#2a1f18' },
+    fix: [[13, 18, 'm'], [14, 17, 'f']],
+  },
+  geolier: {
+    half: [
+      '................', '..........hhhhhh', '........hhHHHHHH', '.......hHHHHHHHH', '......hHHHHHHHHH', '......hHHhhhhhhh',
+      '......hHkkkkkkkk', '......hHkkEEkkkk', '......hHkkkkkkkk', '......hHHHHHkHHH', '......hHHHHHkHHH', '......hHHHHHkHHH',
+      '.......hHHHHHHHH', '........hhhhhhhh', '.......mmmmmmmmm', '....mmmmaaaaaaaa', '..mmAAAmaaaaaaaa', '.mAAAAAAmaaaaaaa',
+      'mAAAAAAAAmaaaaaa', 'mAAAAAAAAmaaaaaa', 'mmAAAAAAmmaaaaaa', 'aammmmmmaaaaaaaa', 'aaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaa',
+      'aaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaa',
+      'aaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaa',
+    ],
+    pal: { h: '#5a1420', H: '#7d1c2c', k: '#1a1014', E: '#ffd23f', m: '#5a5560', a: '#8c2a2a', A: '#b8433a', c: '#9a9aa6', C: '#ff7b1c' },
+    fix: [[15, 4, 'c'], [15, 5, 'C'], [16, 5, 'c'], [16, 6, 'C'], [17, 7, 'c'], [17, 8, 'C'], [18, 8, 'c'], [18, 9, 'C'], [19, 10, 'c'], [19, 11, 'C'], [20, 11, 'c'], [20, 12, 'C'], [21, 12, 'c'], [21, 13, 'C'], [22, 14, 'c'], [22, 15, 'C'], [23, 15, 'c'], [23, 16, 'C'], [24, 16, 'c'], [24, 17, 'C'], [25, 18, 'c'], [25, 19, 'C'], [26, 19, 'c'], [26, 20, 'C'], [27, 20, 'c'], [27, 21, 'C'], [28, 22, 'c'], [28, 23, 'C'], [29, 23, 'c'], [29, 24, 'C'], [30, 25, 'c'], [30, 26, 'C'], [31, 26, 'c'], [31, 27, 'C']],
   },
   gardienne: {
     half: [

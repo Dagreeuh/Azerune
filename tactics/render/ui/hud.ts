@@ -1,5 +1,5 @@
 import { ABILITIES, REACTIONS, TIME_COST } from '../../data/abilities';
-import { AFFIXES, DUNGEON, dungeonIlvl, keyScale, roomTurns } from '../../data/dungeon';
+import { AFFIXES, DUNGEON, TIME_PER_TURN, dungeonIlvl, keyScale, roomTurns } from '../../data/dungeon';
 import { ENCOUNTERS } from '../../data/encounters';
 import { RAID, RAID_REWARDS, RAID_SIZE } from '../../data/raid';
 import { ARMOR_TYPE, PERKS, RARITY, SEC_NAME, SLOTS, SLOT_NAME, avgIlvl, gearTotals } from '../../data/items';
@@ -143,6 +143,16 @@ export class Hud {
 
   private renderRun() {
     const el = $('mplus');
+    const lim = this.b?.s.turnLimit;
+    if (!this.run && lim) {
+      // campagne : limite de tours (temps de la frise)
+      const t = this.b.s.time / TIME_PER_TURN;
+      el.style.display = '';
+      el.innerHTML = `<div class="key-title">Rituel en cours</div>
+        <div class="key-bar ${t > lim ? 'late' : t <= lim * 0.6 ? 'fast' : 'ok'}" data-tip="Au-delà de ${lim} tours, le rituel s’achève : défaite.">
+        <div style="width:${Math.min(100, (t / lim) * 100)}%"></div><span>${t.toFixed(1)} / ${lim} tours</span></div>`;
+      return;
+    }
     if (!this.run) { el.innerHTML = ''; el.style.display = 'none'; return; }
     const r = this.run;
     const downs = r.downs + (this.b?.s.outcome === 'ongoing' ? this.b.s.downs : 0);
@@ -389,6 +399,8 @@ export class Hud {
         case 'death': line = `<span class="l-death">${n(e.unitId)} ${this.b.unit(e.unitId)?.totem ? 'est détruit' : this.b.unit(e.unitId)?.team === 'hero' ? 'est K.O.' : 'est vaincu'}</span>`; break;
         case 'summon': line = `<span class="l-warn">${n(e.unitId)} surgit des flammes !</span>`; break;
         case 'enrage': line = `<span class="l-warn">${n(e.unitId)} entre en RAGE</span>`; break;
+        case 'log': line = `<span class="l-warn">${esc(e.text)}</span>`; break;
+        case 'zoneAdd': line = e.zone.kind === 'alerte' ? '<span class="l-warn">Les braseros s’allument : une ligne de feu va jaillir.</span>' : null; break;
       }
       if (line) this.logLines.push(line);
     }

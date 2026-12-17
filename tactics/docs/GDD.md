@@ -263,9 +263,13 @@
 - ✅ Arrivée d'un compagnon : le joueur choisit sa classe parmi celles du rôle qui arrive ; il devient l'un des 3 bots offerts.
 - ✅ Récompenses : à la première victoire, Or et butin comme un combat Normal ; un combat gagné se rejoue sans récompense.
 - ❓ Longévité : à améliorer après la campagne (la campagne se termine vite).
-- 🟡 **Étape A jouable** (système + chapitre 1) : carte Campagne du menu, choix du compagnon, dialogues et portraits, niveaux, déblocages ; chapitres 2 et 3 « à venir » (Mythique+ et raid accessibles en passant la campagne en attendant).
+- ✅ **Étape A jouable** (système + chapitre 1) : carte Campagne du menu, choix du compagnon, dialogues et portraits, niveaux, déblocages.
   - Combats du chapitre 1 : ennemis réduits (gué ×0,75 à 2 héros, poste de guet ×0,9 à 3, puis ×0,95). Simulé (`npm run campagne`, 8 classes de champion × 6 essais, équipement de départ) : gué, poste de guet, avant-poste, incantateurs 48/48 ; Gardienne 42/48 (17 à 124 tours de moyenne selon le combat).
-  - ❓ À valider : effets des légendaires actifs dès le niveau 8 pour toutes les classes ; la 1re réaction débloquée est l'interruption quand la classe en a une ; l'entretien des bots s'applique aussi en campagne ; le Paladin n'a que 5 capacités de classe (Changer d'aura est un ordre gratuit), seul le Chaman gagne une capacité au niveau 8 ; « spé modifiable » (niveau 9) attend un choix de spé qui n'existe pas encore.
+  - ✅ Validé : effets des légendaires actifs dès le niveau 8 pour toutes les classes ; la 1re réaction débloquée est l'interruption quand la classe en a une ; l'entretien des bots s'applique aussi en campagne ; le Paladin n'a que 5 capacités de classe (Changer d'aura est un ordre gratuit), seul le Chaman gagne une capacité au niveau 8 ; « spé modifiable » (niveau 9) attend un choix de spé qui n'existe pas encore.
+- ✅ **Étape B jouable** (chapitre 2, Le Bastion des Cendres, niveaux 4 → 7) : groupe de 4 ; **Nell** présente seulement dans les dialogues ; portraits de Nell et du Geôlier.
+  - 6 Sur la piste (3 rôdeurs et un pyromancien, ravin) · 7 Les acolytes (2 acolytes, brute, pyromancien ; niveau 5) · 8 **Course contre la montre** (barre de tours comme en Mythique+, limite 16 ; au-delà, défaite, nouvel essai gratuit) · 9 **Le pont des braises** (lignes de feu des braseros annoncées un tour à l'avance par des cases rouges hachurées, 60 dégâts bruts aux héros puis feu au sol un tour ; les cultistes ne craignent pas leur feu ; niveau 6) · 10 **le Geôlier écarlate** à 4 héros (version réduite du boss du raid, relèvements illimités, **s'enfuit à 30 %** de ses PV = victoire ; niveau 7, **Mythique+ débloqué**).
+  - Simulé (8 classes × 6 essais, équipement de départ) : ennemis ×1,15 à ×1,3 → 48/48 sur les combats 6 à 9 (0 à 1,4 héros à terre) ; Geôlier ×0,58 → 56/64 (comme la Gardienne, 87 %). Rituel : 8,3 tours en moyenne au pilote automatique (max 12,8) pour une limite de 16.
+- ✅ **Chasseur** : apparence d'elfe nocturne (oreilles longues, peau lavande, cheveux argentés, yeux pâles, cuir vert), sprite et portrait.
 - ✅ Personnages : Commandante Ysolde Ferrand (chef de la garde des Marches), Maître Aubin Grisecorne (érudit, voix du tutoriel), Nell la Fouine (éclaireuse) ; en face, le Hiérophante Cendrelame (chef du culte du feu), la Gardienne des Cendres, le Geôlier écarlate et la Forgeronne.
 
 ### Prototype — ennemis (thème placeholder : culte du feu)
@@ -315,7 +319,7 @@
 11. ✅ Raid à 6 : **Cœur du Brasier** jouable (groupe de 6 avec renforts, 3 boss, relèvements limités, butin et Or)
 12. 🟡 Multijoueur asynchrone : serveur, comptes, amis, fiches, classement et recrutement de champions d'amis jouables, règles validées ; en attente du déploiement sur la VM
 13. ✅ **Paladin Gardien** jouable (2ᵉ tank, auras, Zèle, talents, équipement de plaque), règles validées
-14. 🟡 **Campagne** : étape A (système, dialogues, niveaux, chapitre 1) jouable ; étapes B (chapitre 2) et C (chapitre 3, Hiérophante) à faire
+14. 🟡 **Campagne** : étapes A (système, dialogues, niveaux, chapitre 1) et B (chapitre 2) jouables ; étape C (chapitre 3, Hiérophante) à faire
 
 ### Périmètre du prototype ✅
 
