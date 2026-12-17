@@ -123,16 +123,33 @@ gunzip -c backups/tactics-2026-12-16.sql.gz | docker compose exec -T db psql -q 
 docker compose start api
 ```
 
-## 5. Mises à jour
+## 5. Mises à jour automatiques
+
+La VM suit la branche **`prod`** du dépôt : la version en ligne est toujours celle de `prod`. Pour mettre une modification en ligne, on la pousse sur `prod` ; la VM s'en aperçoit en 5 minutes au plus, reconstruit le jeu et redémarre. Les joueurs n'ont qu'à recharger la page.
+
+Installation, une seule fois, sur la VM :
 
 ```bash
-cd azerune
-git pull
-cd tactics/deploy
-docker compose up -d --build
+cd ~/Azerune/tactics/deploy
+sudo bash maj.sh installer
 ```
 
-Les tables sont mises à jour automatiquement au démarrage de l'API. Les joueurs n'ont qu'à recharger la page.
+La VM passe sur `prod`, une minuterie système vérifie `prod` toutes les 5 minutes, et une première mise à jour est faite tout de suite.
+
+| Commande (dans `tactics/deploy`) | Effet |
+|---|---|
+| `bash maj.sh etat` | version en ligne, dernières mises en ligne, journal |
+| `bash maj.sh` | vérifie `prod` tout de suite, sans attendre les 5 minutes |
+| `bash maj.sh retour` | remet la version précédente et **met les mises à jour en pause** (relancer pour remonter encore d'une version) |
+| `bash maj.sh reprendre` | relance les mises à jour automatiques et applique `prod` |
+
+Sécurités :
+
+- une version qui ne se construit pas, ou dont l'API ne répond pas dans la minute, est annulée : l'ancienne reste en ligne et cette version n'est pas réessayée ;
+- les tables de la base sont mises à jour au démarrage de l'API ; la sauvegarde quotidienne (section 4) permet de revenir en arrière sur les données ;
+- journal : `deploy/.maj/journal`, détail des constructions : `deploy/.maj/build.log`, ou `journalctl -u azerune-maj`.
+
+Mise à jour manuelle (sans la minuterie) : `git pull` puis `docker compose up -d --build` dans `tactics/deploy`.
 
 ## 6. Administration courante
 
