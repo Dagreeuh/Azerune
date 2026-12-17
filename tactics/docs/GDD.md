@@ -240,7 +240,14 @@
 - ✅ Affixes : à +2, **Garnison** (ennemis hors boss +20 %) ou **Tyran** (boss +20 %) en alternance ; à +4, +1 affixe tiré parmi **Exaltation** (mort d'un ennemi → +15 % de puissance aux ennemis à 3 cases ou moins, cumulable), **Braises** (mort → feu sur la case et autour, 2 tours), **Ferveur du culte** (ennemis +15 % plus souvent sur la frise) ; à +7, un 2ᵉ affixe tiré.
 - ✅ Butin : **2 objets**, **+1 dans les temps**, niveau d'objet **110 + 2 × niveau**, épiques plus fréquents avec le niveau ; légendaires possibles (15 %).
 - Interface : carte Mythique+ du menu (clé, affixes, record), suivi de la clé dans la colonne de droite (salle, barre des tours avec repère des 80 %, héros à terre, échecs, affixes), écrans entre les salles, d'échec et de fin ; le compteur de dégâts couvre toute la clé.
-- ❓ Campagne / progression avant la fin de jeu.
+- ❓ Campagne / progression avant la fin de jeu : voir « Campagne » ci-dessous.
+
+### Campagne
+
+- ✅ **Chemin vers la fin de jeu** : la campagne apprend le jeu pas à pas et débloque les modes (Héroïque, Mythique+, raid) ; option « Passer la campagne » pour les joueurs expérimentés.
+- ✅ **Niveaux de champion 1 à 10** : 3 capacités au départ ; les autres capacités, les réactions et les rangs de talents (ex. niveaux 4, 7, 10) se débloquent avec les niveaux ; les bots suivent le niveau du champion.
+- ✅ **3 chapitres de 5 combats**, une nouveauté par combat, un boss en fin de chapitre (chapitre 1 : la Gardienne) ; fin du chapitre 1 → Héroïque, 2 → Mythique+, 3 → raid. Durée visée : 3 à 5 heures.
+- ✅ **Histoire légère** : quelques lignes avant et après chaque combat, fil conducteur du culte du feu jusqu'au Cœur du Brasier ; l'histoire pourra être changée.
 
 ### Prototype — ennemis (thème placeholder : culte du feu)
 
