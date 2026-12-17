@@ -145,7 +145,7 @@
   - Rayonnement (L, 5 Zèle) : 2 tours, effet d'aura ×2, rayon 3, Paladin −30 % de dégâts subis.
   - Réactions : Sacrifice (allié de l'aura visé par une attaque télégraphiée → le Paladin encaisse 50 %, CD 3) · Coup de pommeau (interruption au contact).
   - Maîtrise : puissance des auras. Case de départ : celle du Guerrier, ou voisine si les deux tanks sont là.
-  - 🟡 Règles précisées à l'implémentation (à valider) : le Bouclier rebondit à 60 % des dégâts, de préférence sur un ennemi pas encore Provoqué ; deux auras de Paladin ne se cumulent pas (la plus forte compte) ; les auras touchent le Fauve mais pas les totems ; Ardeur augmente les soins mais pas les boucliers ; Sol sacré reste où il a été posé ; l'aura choisie est gardée après une mise à terre ; Serment de garde = bouclier de 50 % de la Puissance (× Maîtrise), 2 tours ; Sacrifice se déclenche une fois, sur le premier coup télégraphié ; avec deux tanks, le Paladin part de la case voisine du Guerrier ; pas encore de légendaire Paladin.
+  - ✅ Règles précisées à l'implémentation : le Bouclier rebondit à 60 % des dégâts, de préférence sur un ennemi pas encore Provoqué ; deux auras de Paladin ne se cumulent pas (la plus forte compte) ; les auras touchent le Fauve mais pas les totems ; Ardeur augmente les soins mais pas les boucliers ; Sol sacré reste où il a été posé ; l'aura choisie est gardée après une mise à terre ; Serment de garde = bouclier de 50 % de la Puissance (× Maîtrise), 2 tours ; Sacrifice se déclenche une fois, sur le premier coup télégraphié ; avec deux tanks, le Paladin part de la case voisine du Guerrier ; pas encore de légendaire Paladin.
   - Chiffres non validés réglés au simulateur : 460 PV de base (Guerrier 400 : le Paladin n'a pas d'Affaibli permanent comme le Heurt, −30 % sur le boss, donc plus de PV pour compenser). Simulateur : donjons Normal 40/40 ; Gardienne Héroïque avec le Paladin en champion, talents « aaa » 9/10 comme le Guerrier, mais « bbb » 6/10 : sans Bouclier étourdissant ni Jugement, le Paladin n'apporte plus de Rupture et l'Éruption passe (prix assumé de la voie B).
 
 - ✅ Talents des nouvelles classes (gain · *prix*) :
@@ -288,7 +288,7 @@
 10. ✅ Champion principal et bots : jouable (choix du champion, 3 bots offerts, recrutement, Or, entretien, revente, butin réservé au champion)
 11. ✅ Raid à 6 : **Cœur du Brasier** jouable (groupe de 6 avec renforts, 3 boss, relèvements limités, butin et Or)
 12. 🟡 Multijoueur asynchrone : serveur, comptes, amis, fiches, classement et recrutement de champions d'amis jouables, règles validées ; en attente du déploiement sur la VM
-13. ✅ **Paladin Gardien** jouable (2ᵉ tank, auras, Zèle, talents, équipement de plaque) ; règles précisées à l'implémentation à valider
+13. ✅ **Paladin Gardien** jouable (2ᵉ tank, auras, Zèle, talents, équipement de plaque), règles validées
 
 ### Périmètre du prototype ✅
 
