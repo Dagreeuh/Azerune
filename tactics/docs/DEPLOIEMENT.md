@@ -55,6 +55,15 @@ Le test des ports demande votre accord : il ouvre 80 et 443 quelques secondes et
 
 Chaque ligne est marquée **OK**, **ATTENTION** ou **BLOQUANT**, avec la correction à faire. Relancez après chaque correction ; quand le bilan indique « Rien de bloquant », passez à l'installation.
 
+### Si le certificat HTTPS n'arrive pas
+
+Le navigateur affiche `SSL_ERROR_INTERNAL_ERROR_ALERT` et `docker compose logs web` montre `acme:error:tls … remote error: tls: internal error` : Let's Encrypt n'arrive pas à joindre Caddy tel quel. Causes vues en pratique :
+
+- **Inspection SSL/TLS du pare-feu** (ex. Sophos XGS) qui déchiffre le trafic vers la VM : ajoutez une exclusion pour l'IP de la VM.
+- Redirection (DNAT) des ports 80 et 443 absente, ou ports déjà pris par un service du pare-feu (portail VPN ou utilisateur) côté WAN.
+
+Après correction : `docker compose restart web`, puis `docker compose logs -f web` doit afficher `certificate obtained successfully`.
+
 ## 1. Prérequis
 
 - Une VM Linux (2 vCPU, 2 Go de RAM et 10 Go de disque suffisent largement pour un groupe d'amis).
