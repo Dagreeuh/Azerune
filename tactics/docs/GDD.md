@@ -248,6 +248,9 @@
 - ✅ **Niveaux de champion 1 à 10** : 3 capacités au départ ; les autres capacités, les réactions et les rangs de talents (ex. niveaux 4, 7, 10) se débloquent avec les niveaux ; les bots suivent le niveau du champion.
 - ✅ **3 chapitres de 5 combats**, une nouveauté par combat, un boss en fin de chapitre (chapitre 1 : la Gardienne) ; fin du chapitre 1 → Héroïque, 2 → Mythique+, 3 → raid. Durée visée : 3 à 5 heures.
 - ✅ **Histoire légère** : quelques lignes avant et après chaque combat, fil conducteur du culte du feu jusqu'au Cœur du Brasier ; l'histoire pourra être changée.
+- ✅ **Dialogues** : boîte en bas de l'écran, portrait de celui qui parle (alliés à gauche, ennemis à droite), nom en couleur (bleu : champion, or : alliés, rouge : ennemis), l'autre portrait assombri ; texte lettre par lettre, clic pour avancer, « Passer » pour sauter la scène ; avant et après chaque combat et quelques répliques en combat. Portraits pixel art 32×32 générés en code ; celui du champion suit sa classe. Ton sobre, un peu d'humour noir.
+- ✅ Le champion porte le **pseudo du compte**.
+- ✅ Personnages : Commandante Ysolde Ferrand (chef de la garde des Marches), Maître Aubin Grisecorne (érudit, voix du tutoriel), Nell la Fouine (éclaireuse) ; en face, le Hiérophante Cendrelame (chef du culte du feu), la Gardienne des Cendres, le Geôlier écarlate et la Forgeronne.
 
 ### Prototype — ennemis (thème placeholder : culte du feu)
 
