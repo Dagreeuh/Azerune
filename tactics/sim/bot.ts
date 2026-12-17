@@ -49,6 +49,23 @@ function score(b: Battle, u: Unit, entries: PreviewEntry[], abilityId: string): 
     const t = h && b.unit(h.unitId);
     sc += t && t.hp < t.maxHp * 0.4 ? 40 : -30;
   }
+  // Paladin : provoquer les ennemis qui visent un allié (il n'a pas d'Interposition)
+  if (abilityId === 'bouclierLance') {
+    for (const e of entries) {
+      const t = b.unit(e.unitId);
+      if (e.label === 'Provoqué' && t?.intent && t.intent.targetId !== u.id) sc += t.boss ? 70 : 40;
+    }
+  }
+  // Paladin : Rayonnement vaut surtout quand le groupe est autour de lui et sous pression
+  if (abilityId === 'rayonnement') {
+    const near = b.heroes().filter(h => h.id !== u.id && cheb(h.pos, u.pos) <= b.auraRange(u) + 1).length;
+    const hurt = b.heroes().filter(h => h.hp < h.maxHp * 0.7).length;
+    sc += near * 18 + hurt * 12 + (u.hp < u.maxHp * 0.6 ? 30 : 0);
+    // face à un boss, c'est son seul gros temps défensif : le garder pour l'encaisse
+    if (b.alive('enemy').some(e => e.boss && dist(e.pos, u.pos) <= 1)) sc += 60;
+  }
+  // Paladin : quand c'est lui que le boss frappe, économiser le Zèle pour Rayonnement plutôt que Serment
+  if (abilityId === 'sermentGarde' && b.alive('enemy').some(e => e.boss && e.intent?.targetId === u.id) && !b.has(u, 'rayonnement')) sc -= 60;
   if (abilityId === 'execution') sc -= ((u.resource?.max ?? 5) - (u.resource?.cur ?? 0)) * 18;
   // Chasseur : alterner les portées pour la Traque
   const range = HUNT_RANGE[abilityId];
@@ -111,6 +128,26 @@ function roncesScore(b: Battle, u: Unit, p: Pos): number {
   return sc;
 }
 
+/** Valeur du Sol sacré : ennemis dans la zone (2 débuts de tour), alliés soignés avec Sol radieux. */
+function solScore(b: Battle, u: Unit, p: Pos): number {
+  const cells = b.affectedCells(u, 'solSacre', p);
+  const tick = K.solSacre * u.power * (b.tal(u, 'solRadieux') ? 0.7 : 1);
+  let sc = 0;
+  for (const e of b.alive('enemy')) if (cells.some(c => eq(c, e.pos))) sc += tick * (e.boss ? 1.6 : 1.2);
+  if (b.tal(u, 'solRadieux')) for (const h of b.heroes()) if (cells.some(c => eq(c, h.pos))) sc += Math.min(h.maxHp - h.hp, K.solRadieuxSoin * u.power) * 0.8;
+  return sc;
+}
+
+/** Paladin : Aura d'ardeur quand le groupe va bien, Aura de rempart sous pression. */
+function pickAura(b: Battle, u: Unit): BattleEvent[] {
+  if (!u.abilities.includes('changerAura') || !b.canUse(u, 'changerAura').ok) return [];
+  const hs = b.heroes();
+  const health = hs.reduce((a, h) => a + h.hp / h.maxHp, 0) / Math.max(1, hs.length);
+  const heavy = b.alive('enemy').some(e => e.intent?.heavy || e.cast || e.boss);
+  const want = health > 0.75 && !heavy ? 'auraArdeur' : 'auraRempart';
+  return b.has(u, want) ? [] : b.useAbility('changerAura', u.pos);
+}
+
 /** Valeur d'un piège : sur le chemin d'un ennemi qui marche vers un héros. */
 function trapScore(b: Battle, p: Pos): number {
   let best = 0;
@@ -130,6 +167,11 @@ function danger(b: Battle, p: Pos, u: Unit): number {
   if (b.zonesAt(p, 'fire').length) d += 30;
   const others = b.heroes().filter(h => h.id !== u.id);
   // Marque d'isolement : s'écarter du héros marqué (ou des autres si c'est soi)
+  // Paladin : au contact du boss (ou d'un ennemi qui vise un allié) pour le retenir, et des alliés dans son aura
+  if (u.kind === 'paladin') {
+    d -= 2 * others.filter(h => cheb(h.pos, p) <= b.auraRange(u)).length;
+    if (b.alive('enemy').some(e => !e.pet && e.ai !== 'inerte' && dist(e.pos, p) === 1 && (e.boss || (e.intent && e.intent.targetId !== u.id)))) d -= 20;
+  }
   if (b.has(u, 'isolement')) d += 45 * others.filter(h => dist(h.pos, p) <= 2).length;
   else if (others.some(h => b.has(h, 'isolement') && dist(h.pos, p) <= 2)) d += 45;
   // Chaîne brûlante : se regrouper autour du héros visé pour partager les dégâts
@@ -148,6 +190,7 @@ function chooseReaction(b: Battle, u: Unit): string | null {
     case 'pretre': return enemies.some(e => e.intent?.heavy) ? 'egideReflexe' : 'soinUrgence';
     case 'chaman': return !u.cooldowns.cisaille && castSoon(3) ? 'cisaille' : !u.cooldowns.totemSalvateur ? 'totemSalvateur' : 'cisaille';
     case 'druide': return !u.aiState.renaissance && b.heroes().some(h => h.id !== u.id && h.hp < h.maxHp * 0.6) ? 'renaissance' : !u.cooldowns.peauEcorce ? 'peauEcorce' : 'renaissance';
+    case 'paladin': return castSoon(1) ? 'coupPommeau' : !u.cooldowns.sacrifice ? 'sacrifice' : 'coupPommeau';
     case 'chasseur': return enemies.some(e => e.intent?.targetId === u.id && ABILITIES[e.intent.abilityId].melee) ? 'bondArriere' : 'tirCouverture';
   }
   return u.reactions[0] ?? null;
@@ -159,6 +202,7 @@ export function playHeroTurn(b: Battle): BattleEvent[] {
   const u = b.current();
   if (!u || !b.isHeroTurn()) return ev;
   if (b.s.momentum >= 100) ev.push(...b.useMomentum());
+  ev.push(...pickAura(b, u));
 
   while (u.actions > 0 && b.s.outcome === 'ongoing') {
     const positions: Pos[] = [u.pos];
@@ -173,6 +217,7 @@ export function playHeroTurn(b: Battle): BattleEvent[] {
             : id === 'totemSoin' || id === 'totemEntrave' ? totemScore(b, u, id, target)
             : id === 'bourgeon' || id === 'bosquet' ? regenScore(b, u, id, target)
             : id === 'ronces' ? roncesScore(b, u, target)
+            : id === 'solSacre' ? solScore(b, u, target)
             : score(b, u, b.preview(u, id, target, from), id) - (id === 'reflux' && !b.perk(u, 'conqueAbysses') ? 25 * (b.unit(b.s.units.find(o => o.totem && o.pos.x === target.x && o.pos.y === target.y)?.id)?.aiState.life ?? 0) : 0);
           const sc = base - posPenalty;
           if (!best || sc > best.sc) best = { from, id, target, sc };

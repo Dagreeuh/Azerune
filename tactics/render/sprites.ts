@@ -133,6 +133,27 @@ export const ART: Record<string, Art> = {
     ],
     pal: { a: '#c8b48a', h: '#4d6b24', f: SKIN, e: '#2b2340', g: '#6b7f2a', G: '#f59e0b', b: '#5b4632', k: '#2a1f18', w: '#7a5a3a', l: '#65a30d', L: '#bef264' },
   },
+  paladin: {
+    rows: [
+      '.......yy.......',
+      '......hhhh......',
+      '.....hhhhhh.....',
+      '.....hvvvvh.....',
+      '.....hhhhhh.....',
+      '....yhhhhhhy..M.',
+      '...SSwwyywwh.MMM',
+      '..SSSSwyywwh..w.',
+      '..SSYSSwwwwh..w.',
+      '..SYYYSwwwwhhhw.',
+      '..SSYSSttttt....',
+      '...SSS.tttt.....',
+      '......hh..hh....',
+      '......hh..hh....',
+      '.....bbb..bbb...',
+      '................',
+    ],
+    pal: { y: '#e3b546', h: '#e8eef7', v: '#1b2230', w: '#b8c4d6', S: '#c9932e', Y: '#fff3a8', M: '#9aa4b5', t: '#db5a9a', b: '#4a3328' },
+  },
   totemSoin: {
     rows: [
       '...gggg...',

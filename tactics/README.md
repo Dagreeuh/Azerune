@@ -14,7 +14,7 @@ Accès direct à un combat : `http://localhost:5173/?combat=avantPoste` ou `?com
 
 Compteur de dégâts à droite (Dégâts / Soins / Subis ; clic sur un héros pour le détail par capacité).
 
-Champion et bots : au premier lancement, on choisit son **champion principal** (Guerrier, Prêtre, Voleur, Mage, Chasseur et son Fauve, Chaman et ses totems, Druide) puis **3 bots offerts**. Les autres bots s'achètent avec l'**Or** (bouton « Recruter » du menu) ; le groupe compte 4 héros, le champion toujours compris.
+Champion et bots : au premier lancement, on choisit son **champion principal** (Guerrier, Prêtre, Voleur, Mage, Chasseur et son Fauve, Chaman et ses totems, Druide, Paladin) puis **3 bots offerts**. Les autres bots s'achètent avec l'**Or** (bouton « Recruter » du menu) ; le groupe compte 4 héros, le champion toujours compris.
 
 Mythique+ : carte **Bastion des Cendres** du menu (3 salles à la suite, limite de tours, affixes ; la clé monte ou descend selon le temps).
 
@@ -41,7 +41,7 @@ Talents, équipement, sac et revente : bouton **Champions** du menu. Chaque vict
 npm test                          # tests du moteur
 npm run sim -- gardienne 50 heroique a guerrier,pretre,chasseur,mage voleur   # simulateur : rencontre, nombre, difficulté, talents (none|a|b|each), groupe, champion (facultatif : les autres jouent en bots)
 npm run mythic -- 2 8 garnison   # Mythique+ simulé : niveau, nombre de clés, affixes
-npm run raid -- all 133 4         # raid simulé : boss, budget d'équipement, essais par groupe, [renforts], [relèvements par boss : 3, -1 = illimité]
+npm run raid -- all 133 4         # raid simulé : boss, budget d'équipement, essais par groupe, [renforts], [relèvements par boss : 3, -1 = illimité] [tanks : paladin = remplace le Guerrier, deux = remplace le Chasseur]
 npm run build                     # build de production dans dist/
 ```
 

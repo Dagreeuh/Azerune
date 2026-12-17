@@ -39,6 +39,8 @@ const FX: Record<string, { kind: 'melee' | 'bolt' | 'beam' | 'self' | 'none'; co
   tirVise: { kind: 'bolt', color: 0xd9b27c }, taillade: { kind: 'melee', color: 0xff5d5d }, harpon: { kind: 'bolt', color: 0xcfd6de },
   piegeGlace: { kind: 'beam', color: 0x8fd3ff }, assautSauvage: { kind: 'melee', color: 0xffa23a }, morsure: { kind: 'melee', color: 0xe8e0c8 },
   ordreGarde: { kind: 'beam', color: 0xa3e635 },
+  marteauBeni: { kind: 'melee', color: 0xffe680 }, bouclierLance: { kind: 'bolt', color: 0xfcd34d }, solSacre: { kind: 'self', color: 0xffd166 },
+  sermentGarde: { kind: 'self', color: 0xfff3a8 }, rayonnement: { kind: 'self', color: 0xfff3a8 }, changerAura: { kind: 'self', color: 0xf472b6 },
   vagueSoins: { kind: 'beam', color: 0x5df08a }, totemSoin: { kind: 'beam', color: 0x5df08a }, totemEntrave: { kind: 'beam', color: 0x8fd3ff },
   bourgeon: { kind: 'beam', color: 0x86efac }, seveVive: { kind: 'beam', color: 0xbef264 }, ronces: { kind: 'beam', color: 0x65a30d },
   eclosion: { kind: 'beam', color: 0xfde047 }, bosquet: { kind: 'beam', color: 0x86efac },
@@ -51,6 +53,8 @@ const FX: Record<string, { kind: 'melee' | 'bolt' | 'beam' | 'self' | 'none'; co
   chaineBrulante: { kind: 'self', color: 0xff7b1c }, marqueIsolement: { kind: 'beam', color: 0xef4444 }, escarbilles: { kind: 'self', color: 0xff8a2a },
   pouls: { kind: 'self', color: 0xff6a1f }, effondrement: { kind: 'self', color: 0xff3b3b },
 };
+
+const AURA_EVENTS = new Set(['move', 'teleport', 'statusAdd', 'statusRemove', 'downed', 'revive']);
 
 const INTENT_ICON: Record<string, string> = {
   coup: 'sword', dague: 'sword', frappeBoss: 'sword', traitCendre: 'fire', coupLourd: 'heavy', balayage: 'heavy',
@@ -80,6 +84,7 @@ export class BattleScene extends Phaser.Scene {
   private lineG!: Phaser.GameObjects.Graphics;
   private hoverG!: Phaser.GameObjects.Graphics;
   private zoneG!: Phaser.GameObjects.Graphics;
+  private auraG!: Phaser.GameObjects.Graphics;
   private dark!: Phaser.GameObjects.RenderTexture;
   private glowStamp!: Phaser.GameObjects.Image;
   private marker!: Phaser.GameObjects.Container;
@@ -142,6 +147,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.zoneG = keep(this.add.graphics().setDepth(3));
+    this.auraG = keep(this.add.graphics().setDepth(3));
     this.moveG = keep(this.add.graphics().setDepth(4));
     this.targetG = keep(this.add.graphics().setDepth(4));
     this.areaG = keep(this.add.graphics().setDepth(5));
@@ -282,6 +288,7 @@ export class BattleScene extends Phaser.Scene {
     for (const u of s.units) this.syncUnit(u);
     this.drawTelegraphs();
     this.drawZones();
+    this.drawAuras();
     this.drawIntentLines();
     const cur = this.b.current();
     if (cur && cur.state === 'alive' && s.outcome === 'ongoing') {
@@ -317,12 +324,27 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** Aura du Paladin : contour du carré couvert (or : rempart, rose : ardeur). */
+  private drawAuras() {
+    this.auraG.clear();
+    for (const u of this.b.s.units) {
+      if (u.kind !== 'paladin' || u.state !== 'alive') continue;
+      const r = this.b.auraRange(u);
+      const col = this.b.has(u, 'auraArdeur') ? 0xf472b6 : 0xfcd34d;
+      const x0 = Math.max(0, u.pos.x - r), y0 = Math.max(0, u.pos.y - r);
+      const x1 = Math.min(this.b.s.width - 1, u.pos.x + r), y1 = Math.min(this.b.s.height - 1, u.pos.y + r);
+      const x = this.ox + x0 * T, y = this.oy + y0 * T, w = (x1 - x0 + 1) * T, h = (y1 - y0 + 1) * T;
+      this.auraG.fillStyle(col, this.b.has(u, 'rayonnement') ? 0.1 : 0.05).fillRect(x, y, w, h);
+      this.auraG.lineStyle(2, col, 0.6).strokeRect(x + 1, y + 1, w - 2, h - 2);
+    }
+  }
+
   private drawZones() {
     this.zoneG.clear();
     const live = new Set(this.b.s.zones.map(z => z.id));
     for (const [id, objs] of this.zoneFx) if (!live.has(id)) { objs.forEach(o => o.destroy()); this.zoneFx.delete(id); }
     for (const z of this.b.s.zones) {
-      const col = z.kind === 'fire' ? 0xff5a1f : z.kind === 'sanctuaire' ? 0xffe680 : z.kind === 'piege' ? 0x5fa8d3 : z.kind === 'ronces' ? 0x4d7c0f : 0x9fd8ff;
+      const col = z.kind === 'fire' ? 0xff5a1f : z.kind === 'sanctuaire' ? 0xffe680 : z.kind === 'piege' ? 0x5fa8d3 : z.kind === 'ronces' ? 0x4d7c0f : z.kind === 'sacre' ? 0xffc94d : 0x9fd8ff;
       for (const c of z.cells) {
         const x = this.ox + c.x * T, y = this.oy + c.y * T;
         this.zoneG.fillStyle(col, z.kind === 'fire' ? 0.32 : 0.18).fillRect(x + 1, y + 1, T - 2, T - 2);
@@ -342,6 +364,11 @@ export class BattleScene extends Phaser.Scene {
           this.zoneG.lineBetween(x + 8, y + 8, x + T - 6, y + T - 10);
           this.zoneG.fillStyle(0xa3e635, 0.9);
           for (const [dx, dy] of [[12, 30], [24, 18], [34, 10], [16, 14], [28, 26], [38, 34]]) this.zoneG.fillRect(x + dx * T / 48, y + dy * T / 48, 2, 2);
+        }
+        if (z.kind === 'sacre') {
+          this.zoneG.lineStyle(2, col, 0.7);
+          this.zoneG.lineBetween(x + T / 2, y + 8, x + T / 2, y + T - 8);
+          this.zoneG.lineBetween(x + 8, y + T / 2, x + T - 8, y + T / 2);
         }
         if (z.kind === 'sanctuaire') {
           this.zoneG.lineStyle(2, col, 0.7).strokeCircle(x + T / 2, y + T / 2, 14);
@@ -514,6 +541,7 @@ export class BattleScene extends Phaser.Scene {
     for (const e of events) {
       if (final) applyEvent(this.b.s, e, final);
       await this.handle(e);
+      if (AURA_EVENTS.has(e.t)) this.drawAuras();
       onEvent?.(e);
     }
     this.sync();

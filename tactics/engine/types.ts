@@ -4,12 +4,12 @@ export interface Pos { x: number; y: number }
 export type Team = 'hero' | 'enemy';
 export type Difficulty = 'normal' | 'heroique';
 export type Tier = 'R' | 'N' | 'L';
-export type ResourceKind = 'rage' | 'mana' | 'combo' | 'concentration' | 'traque' | 'flux' | 'seve';
+export type ResourceKind = 'rage' | 'mana' | 'combo' | 'concentration' | 'traque' | 'flux' | 'seve' | 'zele';
 export type UnitState = 'alive' | 'downed' | 'dead';
 
 export type StatusId =
   | 'expose' | 'ralenti' | 'gele' | 'saignement' | 'provoque' | 'affaibli'
-  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive' | 'exalte' | 'veille' | 'regen' | 'ecorce' | 'chaine' | 'isolement' | 'attise';
+  | 'protege' | 'rempart' | 'garde' | 'grace' | 'vulnerable' | 'enrage' | 'esquive' | 'exalte' | 'veille' | 'regen' | 'ecorce' | 'chaine' | 'isolement' | 'attise' | 'auraRempart' | 'auraArdeur' | 'rayonnement' | 'sacrifice';
 
 export interface Status {
   id: StatusId;
@@ -21,7 +21,7 @@ export interface Status {
 }
 
 export type TargetKind = 'enemy' | 'ally' | 'allyOrSelf' | 'self' | 'cell' | 'emptyCell' | 'downedAlly';
-export type AreaKind = 'single' | 'square3' | 'cross' | 'adjacentSelf' | 'cone' | 'room' | 'cells' | 'diamond2';
+export type AreaKind = 'single' | 'square3' | 'cross' | 'adjacentSelf' | 'cone' | 'room' | 'cells' | 'diamond2' | 'square5' | 'square7';
 
 export interface AbilityDef {
   id: string;
@@ -149,7 +149,7 @@ export interface HeroLoadout {
 
 export interface Zone {
   id: string;
-  kind: 'fire' | 'sanctuaire' | 'grele' | 'piege' | 'ronces';
+  kind: 'fire' | 'sanctuaire' | 'grele' | 'piege' | 'ronces' | 'sacre';
   cells: Pos[];
   expiresAt: number;
   value: number;

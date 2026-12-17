@@ -78,6 +78,13 @@ export const TEMPLATES: Record<string, UnitTemplate> = {
     abilities: ['bourgeon', 'seveVive', 'ronces', 'eclosion', 'bosquet', 'relever'],
     reactions: ['peauEcorce', 'renaissance'], initiative: 54,
   },
+  paladin: {
+    kind: 'paladin', name: 'Paladin', team: 'hero', role: 'tank',
+    hp: 460, power: 60, armor: 0, move: 3,
+    resource: { kind: 'zele', start: 0, max: 5 },
+    abilities: ['marteauBeni', 'bouclierLance', 'solSacre', 'sermentGarde', 'rayonnement', 'changerAura', 'relever'],
+    reactions: ['sacrifice', 'coupPommeau'], initiative: 42,
+  },
   /** Totems du Chaman : PV dérivés de ceux de leur maître (K.totemHp). */
   totemSoin: { kind: 'totemSoin', name: 'Totem guérisseur', team: 'hero', role: 'pet', hp: 80, power: 0, armor: 0.3, move: 0, abilities: [], initiative: 999 },
   totemEntrave: { kind: 'totemEntrave', name: 'Totem d’entrave', team: 'hero', role: 'pet', hp: 80, power: 0, armor: 0.3, move: 0, abilities: [], initiative: 999 },

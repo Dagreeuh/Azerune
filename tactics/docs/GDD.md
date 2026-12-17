@@ -145,6 +145,8 @@
   - Rayonnement (L, 5 Zèle) : 2 tours, effet d'aura ×2, rayon 3, Paladin −30 % de dégâts subis.
   - Réactions : Sacrifice (allié de l'aura visé par une attaque télégraphiée → le Paladin encaisse 50 %, CD 3) · Coup de pommeau (interruption au contact).
   - Maîtrise : puissance des auras. Case de départ : celle du Guerrier, ou voisine si les deux tanks sont là.
+  - 🟡 Règles précisées à l'implémentation (à valider) : le Bouclier rebondit à 60 % des dégâts, de préférence sur un ennemi pas encore Provoqué ; deux auras de Paladin ne se cumulent pas (la plus forte compte) ; les auras touchent le Fauve mais pas les totems ; Ardeur augmente les soins mais pas les boucliers ; Sol sacré reste où il a été posé ; l'aura choisie est gardée après une mise à terre ; Serment de garde = bouclier de 50 % de la Puissance (× Maîtrise), 2 tours ; Sacrifice se déclenche une fois, sur le premier coup télégraphié ; avec deux tanks, le Paladin part de la case voisine du Guerrier ; pas encore de légendaire Paladin.
+  - Chiffres non validés réglés au simulateur : 460 PV de base (Guerrier 400 : le Paladin n'a pas d'Affaibli permanent comme le Heurt, −30 % sur le boss, donc plus de PV pour compenser). Simulateur : donjons Normal 40/40 ; Gardienne Héroïque avec le Paladin en champion, talents « aaa » 9/10 comme le Guerrier, mais « bbb » 6/10 : sans Bouclier étourdissant ni Jugement, le Paladin n'apporte plus de Rupture et l'Éruption passe (prix assumé de la voie B).
 
 - ✅ Talents des nouvelles classes (gain · *prix*) :
 
@@ -152,6 +154,7 @@
   |---|---|---|---|
   | Chaman | Totems durables : 4 tours · *recharge des totems +1* / Reflux chargé : Reflux +2 Flux · *1 seule pulsation* | Entrave profonde : rayon 2 · *recharge 5* / Totem de pierre : −15 % de dégâts à 1 case · *soins des pulsations −30 %* | Vague focalisée : +40 % sous 50 % PV · *Chaîne de soins 4 Flux* / Grande marée : 5 rebonds, −10 % · *Vague de soins −20 %* |
   | Chasseur | Rythme effréné : +2 Traque par changement · *même portée deux fois → Traque à 0* / Harpon barbelé : +1 Traque et Saignement · *recharge 4* | Piège en filet : Ralentit les adjacents · *1 seul piège* / Fauve gardien : encaisse 50 % pour l'allié gardé · *dégâts du Fauve −30 %* | Mise à mort : ×2 sur cible qui saigne, +25 Rupture · *4 Traque* / Tourbillon : tous les adjacents · *−30 %, plus de bonus de Saignement* |
+  | Paladin | Communion : jusqu'à 3 Zèle par tour · *aura 3×3* (Rayonnement l'agrandit d'1 case) / Zèle combatif : +1 Zèle si Marteau béni frappe un Provoqué · *1 seul Zèle par tour venant des alliés* | Bouclier étourdissant : interrompt sa 1ʳᵉ cible (+40 Rupture sur un boss) · *recharge 3* / Sacrifice absolu : encaisse 100 % · *recharge 5* | Jugement : Marteau béni +50 % et +20 Rupture sur un Provoqué · *soin 15 %* / Sol radieux : Sol couvre toute l'aura et soigne les alliés qui y commencent leur tour · *dégâts du Sol −30 %* |
   | Druide | Croissance rapide : Régénération 2 tours · *soin total −33 %* / Éclosion fertile : compte comme floraison · *3 Sève* | Ronces étouffantes : 3 tours, interrompent · *recharge 4* / Écorce de fer : −50 % · *recharge 4* | Floraison concentrée : re-soin ×2 · *plus de propagation* / Semis : saute sur 2 alliés · *Régénération −20 %* |
 
 - ✅ **Composition du groupe** : 4 héros choisis dans le menu parmi les classes disponibles ; les cases de départ suivent la classe, sinon le rôle (le Chasseur prend celle du Voleur).
@@ -222,6 +225,7 @@
   - Statistiques de base (Normal ×0,9 en jeu) : Geôlier 14 500 PV, puissance 420 ; Forgeronne 11 000 PV, puissance 270 ; Avatar 12 500 PV, puissance 120 (ses dégâts viennent du Pouls et de l'Effondrement).
 - ✅ **Relèvements limités en raid : 3 par boss pour tout le groupe** (Relever et Renaissance compris), affichés à côté du nom du boss. Raison : sans limite, un soigneur relève aussitôt chaque héros tombé et le groupe ne peut presque plus perdre (Geôlier et Forgeronne 12/12 au simulateur, même à puissance ×4).
 - ✅ Calibrage (simulateur, budget d'équipement 133 ≈ champion niv. 115 avec ses bots, 3 groupes types) : Geôlier 8/12, Forgeronne 8/12, Avatar 9/12, 23 à 26 tours de boss. Avec 2 renforts, l'Avatar tombe à 1/12 : il faut s'équiper d'abord.
+  - Avec le Paladin comme seul tank : Geôlier 8/12, Forgeronne 7/12, Avatar 9/12. Avec les deux tanks (le Paladin remplace le Chasseur) : 7/12, 11/12, 12/12.
 - ✅ **Difficulté au choix** : Normal / Héroïque.
 - 🟡 Calibrage actuel (avec talents et équipement) : ennemis à **90 %** en Normal, **114 %** en Héroïque.
 - ✅ Mythique+ : le chrono devient une **limite de tours** sur tout le donjon ; une mort coûte des tours.
@@ -284,6 +288,7 @@
 10. ✅ Champion principal et bots : jouable (choix du champion, 3 bots offerts, recrutement, Or, entretien, revente, butin réservé au champion)
 11. ✅ Raid à 6 : **Cœur du Brasier** jouable (groupe de 6 avec renforts, 3 boss, relèvements limités, butin et Or)
 12. 🟡 Multijoueur asynchrone : serveur, comptes, amis, fiches, classement et recrutement de champions d'amis jouables, règles validées ; en attente du déploiement sur la VM
+13. ✅ **Paladin Gardien** jouable (2ᵉ tank, auras, Zèle, talents, équipement de plaque) ; règles précisées à l'implémentation à valider
 
 ### Périmètre du prototype ✅
 

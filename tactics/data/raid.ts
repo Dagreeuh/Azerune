@@ -10,6 +10,7 @@ export const RAID_REVIVES = 3;
 const SLOTS = {
   guerrier: { x: 6, y: 8 }, voleur: { x: 8, y: 8 }, chasseur: { x: 5, y: 9 },
   mage: { x: 9, y: 10 }, pretre: { x: 6, y: 11 }, druide: { x: 8, y: 11 }, chaman: { x: 4, y: 10 },
+  paladin: { x: 7, y: 9 },
 };
 
 const MAP = [

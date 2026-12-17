@@ -12,6 +12,8 @@ export const K = {
   fauveHp: 0.4, fauvePower: 0.6, fauveRetour: 3,
   vague: 1.3, chaine: 1.1, chaineRebond: 0.85, horion: 0.7, pulseSoin: 0.35, totemHp: 0.4, totemVie: 3, pierre: 0.15,
   regen: 0.4, regenTours: 3, seveVive: 1.1, seveViveRegen: 1.5, ronces: 0.25, eclosion: 1.2, ecorce: 0.3,
+  aura: 0.1, auraRayonnement: 2, rayonnementReduc: 0.3, marteauBeni: 0.85, marteauSoin: 0.3, bouclierLance: 0.6, bouclierRebond: 0.6,
+  solSacre: 0.3, solRadieuxSoin: 0.25, serment: 0.5, sacrifice: 0.5,
   // talents
   sanctuaireSoin: 0.35, sanctuaireReducApaisant: 0.2, bondBouclier: 0.8, riposte: 0.35,
   // ennemis
@@ -68,6 +70,13 @@ export const ABILITIES: Record<string, AbilityDef> = {
   ronces: { id: 'ronces', name: 'Ronces', desc: 'Zone 3×3 (2 tours) : un ennemi qui y entre ou y commence son tour subit de petits dégâts et est Ralenti (Gelé s’il l’était déjà).', tier: 'N', cd: 3, range: 4, target: 'cell', area: 'square3', icon: 'thorns' },
   eclosion: { id: 'eclosion', name: 'Éclosion', desc: 'Consomme la Régénération d’un allié : soin immédiat de ce qu’il lui restait, +20 %.', tier: 'R', cost: 2, range: 4, target: 'allyOrSelf', icon: 'leaf' },
   bosquet: { id: 'bosquet', name: 'Bosquet', desc: 'Régénération sur tous les alliés à 2 cases ou moins de la case choisie.', tier: 'L', cost: 4, cd: 5, range: 4, target: 'cell', area: 'diamond2', icon: 'leaf' },
+  // — Paladin Gardien —
+  marteauBeni: { id: 'marteauBeni', name: 'Marteau béni', desc: 'Dégâts au contact ; vous vous soignez de 30 % des dégâts infligés.', tier: 'N', range: 1, target: 'enemy', melee: true, icon: 'hammer' },
+  bouclierLance: { id: 'bouclierLance', name: 'Bouclier lancé', desc: 'Dégâts et Provoqué (2 tours) ; rebondit sur un 2ᵉ ennemi à 2 cases ou moins de la cible (60 %, Provoqué aussi).', tier: 'N', cd: 2, range: 4, target: 'enemy', icon: 'shield' },
+  solSacre: { id: 'solSacre', name: 'Sol sacré', desc: 'Zone 3×3 autour de vous (2 tours) : un ennemi qui y commence son tour subit des dégâts.', tier: 'N', cd: 3, range: 0, target: 'self', area: 'square3', icon: 'sun' },
+  sermentGarde: { id: 'sermentGarde', name: 'Serment de garde', desc: 'Protégé (bouclier, 2 tours) sur vous et les alliés de votre aura.', tier: 'R', cost: 3, range: 0, target: 'self', icon: 'aegis' },
+  rayonnement: { id: 'rayonnement', name: 'Rayonnement', desc: 'Jusqu’à la fin de votre prochain tour : effet de l’aura ×2, aura élargie d’1 case, et vous subissez −30 % de dégâts.', tier: 'L', cost: 5, range: 0, target: 'self', icon: 'sun' },
+  changerAura: { id: 'changerAura', name: 'Changer d’aura', desc: 'Ordre gratuit, une fois par tour : passe de l’Aura de rempart (−10 % de dégâts subis) à l’Aura d’ardeur (+10 % de dégâts et de soins), ou l’inverse.', tier: 'R', cd: 1, range: 0, target: 'self', free: true, icon: 'aura' },
   // — Commun —
   relever: { id: 'relever', name: 'Relever', desc: 'Relève un allié à terre adjacent (30 % PV).', tier: 'N', range: 1, target: 'downedAlly', icon: 'hand' },
 
@@ -108,6 +117,8 @@ export const REACTIONS: Record<string, ReactionDef> = {
   cisaille: { id: 'cisaille', name: 'Cisaille', desc: 'Interrompt à distance (3 cases). Recharge 3 tours.', trigger: 'castStart', range: 3, cd: 3, icon: 'interrupt' },
   peauEcorce: { id: 'peauEcorce', name: 'Peau d’écorce', desc: 'Un allié (4 cases, vous compris) est attaqué : −30 % de dégâts sur ce coup. Recharge 3 tours.', trigger: 'allyAttacked', range: 4, cd: 3, icon: 'aegis' },
   renaissance: { id: 'renaissance', name: 'Renaissance', desc: 'Un allié (4 cases) tombe à terre : il se relève aussitôt (30 % PV). Une fois par combat.', trigger: 'allyDowned', range: 4, icon: 'heal' },
+  sacrifice: { id: 'sacrifice', name: 'Sacrifice', desc: 'Un allié de votre aura est visé par une attaque annoncée : vous encaissez 50 % des dégâts à sa place. Recharge 3 tours.', trigger: 'allyAttacked', range: 2, cd: 3, icon: 'shield' },
+  coupPommeau: { id: 'coupPommeau', name: 'Coup de pommeau', desc: 'Interrompt la prochaine incantation d’un ennemi au contact.', trigger: 'castStart', range: 1, icon: 'interrupt' },
   carapace: { id: 'carapace', name: 'Carapace de glace', desc: 'Bouclier de glace si vous êtes attaqué.', trigger: 'selfAttacked', range: 0, icon: 'ice' },
 };
 

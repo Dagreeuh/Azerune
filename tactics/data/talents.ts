@@ -96,6 +96,20 @@ export const TALENTS: Record<string, Rank[]> = {
       { id: 'semis', name: 'Semis', ability: 'bourgeon', desc: 'La floraison saute sur 2 alliés adjacents. Prix : Régénération −20 %.' },
     ],
   ],
+  paladin: [
+    [
+      { id: 'communion', name: 'Communion', ability: 'rayonnement', desc: 'Jusqu’à 3 Zèle par tour grâce aux alliés de l’aura. Prix : l’aura ne couvre plus qu’un carré de 3×3 (1 case autour de vous).' },
+      { id: 'zeleCombatif', name: 'Zèle combatif', ability: 'marteauBeni', desc: 'Marteau béni donne +1 Zèle sur un ennemi Provoqué. Prix : 1 seul Zèle par tour grâce aux alliés.' },
+    ],
+    [
+      { id: 'bouclierEtourdissant', name: 'Bouclier étourdissant', ability: 'bouclierLance', desc: 'Bouclier lancé interrompt sa première cible (+40 de Rupture sur un boss). Prix : recharge 3 tours.' },
+      { id: 'sacrificeAbsolu', name: 'Sacrifice absolu', ability: 'sacrifice', desc: 'Sacrifice : vous encaissez 100 % du coup à la place de l’allié. Prix : recharge 5 tours.' },
+    ],
+    [
+      { id: 'jugement', name: 'Jugement', ability: 'marteauBeni', desc: 'Marteau béni inflige +50 % et +20 de Rupture sur un ennemi Provoqué. Prix : il ne soigne plus que 15 % des dégâts.' },
+      { id: 'solRadieux', name: 'Sol radieux', ability: 'solSacre', desc: 'Le Sol sacré couvre toute votre aura et soigne les alliés qui y commencent leur tour. Prix : dégâts du Sol −30 %.' },
+    ],
+  ],
   chasseur: [
     [
       { id: 'rythmeEffrene', name: 'Rythme effréné', ability: 'assautSauvage', desc: 'Chaque changement de portée donne +2 Traque. Prix : deux attaques de suite à la même portée remettent la Traque à 0.' },

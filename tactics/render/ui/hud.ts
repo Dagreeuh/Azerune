@@ -26,12 +26,13 @@ const RES: Record<string, { name: string; color: string; pips: boolean }> = {
   traque: { name: 'Traque', color: '#f97316', pips: true },
   flux: { name: 'Flux', color: '#22d3ee', pips: true },
   seve: { name: 'Sève', color: '#84cc16', pips: true },
+  zele: { name: 'Zèle', color: '#fcd34d', pips: true },
 };
 const TIER: Record<string, string> = { R: `Rapide (${TIME_COST.R})`, N: `Normal (${TIME_COST.N})`, L: `Lourd (${TIME_COST.L})` };
-const SPEC: Record<string, string> = { guerrier: 'Protection', pretre: 'Prévention', voleur: 'Assassin', mage: 'Givre', chasseur: 'Survie', fauve: 'Compagnon', chaman: 'Marées', druide: 'Renouveau' };
-const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b08a2e', voleur: '#4b2a63', mage: '#2a4790', chasseur: '#3f6b2e', chaman: '#2f6f73', druide: '#4d6b24' };
+const SPEC: Record<string, string> = { guerrier: 'Protection', pretre: 'Prévention', voleur: 'Assassin', mage: 'Givre', chasseur: 'Survie', fauve: 'Compagnon', chaman: 'Marées', druide: 'Renouveau', paladin: 'Gardien' };
+const ABILITY_TINT: Record<string, string> = { guerrier: '#3d5a9e', pretre: '#b08a2e', voleur: '#4b2a63', mage: '#2a4790', chasseur: '#3f6b2e', chaman: '#2f6f73', druide: '#4d6b24', paladin: '#8a6a1e' };
 /** Couleur de classe des barres du compteur. */
-const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8', chasseur: '#a3e635', chaman: '#2dd4bf', druide: '#f59e0b' };
+const CLASS_COLOR: Record<string, string> = { guerrier: '#c0843a', pretre: '#e8e0c8', voleur: '#a78bfa', mage: '#38bdf8', chasseur: '#a3e635', chaman: '#2dd4bf', druide: '#f59e0b', paladin: '#f472b6' };
 const fmt = (n: number) => n.toLocaleString('fr-FR');
 const ROLE_NAME: Record<string, string> = { tank: 'Tank', healer: 'Soigneur', melee: 'Mêlée', ranged: 'Distance' };
 const roleName = (k: string) => (k === 'chasseur' ? 'Hybride distance et mêlée' : ROLE_NAME[TEMPLATES[k].role] ?? '');

@@ -82,9 +82,10 @@ export function areaCells(s: BattleState, kind: AreaKind | undefined, center: Po
   const cells: Pos[] = [];
   const add = (p: Pos) => { if (inBounds(s, p) && !s.blocked[idx(s, p)]) cells.push(p); };
   switch (kind) {
-    case 'square3':
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) add({ x: center.x + dx, y: center.y + dy });
-      break;
+    case 'square3': case 'square5': case 'square7': {
+      const r = kind === 'square3' ? 1 : kind === 'square5' ? 2 : 3;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) add({ x: center.x + dx, y: center.y + dy });
+    } break;
     case 'cross':
       add(center);
       for (const d of DIRS) add({ x: center.x + d.x, y: center.y + d.y });

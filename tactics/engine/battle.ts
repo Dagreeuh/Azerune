@@ -17,12 +17,12 @@ export const DIFFICULTY: Record<Difficulty, { name: string; enemy: number }> = {
 
 const TIER_RANK: Record<Tier, number> = { R: 0, N: 1, L: 2 };
 /** Origine des dégâts « hors capacité » pour le compteur. */
-const KIND_CAUSE: Record<string, string> = { fire: 'feu', bleed: 'saignement', frost: 'grele', sanction: 'sanction', riposte: 'riposte', thorns: 'ronces', isolement: 'isolement' };
+const KIND_CAUSE: Record<string, string> = { sacre: 'solSacre', fire: 'feu', bleed: 'saignement', frost: 'grele', sanction: 'sanction', riposte: 'riposte', thorns: 'ronces', isolement: 'isolement' };
 /** Soufflets de la Forgeronne / de l'Avatar : un tous les N tours du boss. */
 const SOUFFLET_EVERY: Record<string, number> = { forgeronne: 4, avatar: 6 };
 /** Avatar : Effondrement forcé sous ces seuils de PV. */
 const COLLAPSE_AT = [0.6, 0.3];
-const INTERRUPTS = ['heurtInterruptif', 'coupSec', 'dissipation', 'cisaille'];
+const INTERRUPTS = ['heurtInterruptif', 'coupSec', 'dissipation', 'cisaille', 'coupPommeau'];
 /** Distance « en carré » (diagonales comprises), pour les auras des totems. */
 const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 /** Case de départ « par défaut » de chaque rôle, d'après la classe pilote qui l'occupait. */
@@ -43,12 +43,28 @@ export function heroPlacement(enc: EncounterDef, party: string[], kindOf: (key: 
   for (const k of party) if (slots[kindOf(k)]) { out.push([k, slots[kindOf(k)]]); delete slots[kindOf(k)]; } else rest.push(k);
   for (const k of rest) {
     const pref = ROLE_SLOT[TEMPLATES[kindOf(k)].role];
+    // 2ᵉ tank (Paladin et Guerrier) : à côté de la case du premier
+    const near = pref && !slots[pref] && enc.heroes[pref] ? freeNear(enc, enc.heroes[pref], [...out.map(o => o[1]), ...Object.values(slots)]) : undefined;
+    if (near) { out.push([k, near]); continue; }
     const key = pref && slots[pref] ? pref : Object.keys(slots)[0];
     if (!key) continue;
     out.push([k, slots[key]]);
     delete slots[key];
   }
   return out;
+}
+
+/** Case libre la plus proche de `p` (ni mur, ni ennemi, ni case déjà prise). */
+function freeNear(enc: EncounterDef, p: Pos, taken: Pos[]): Pos | undefined {
+  let best: Pos | undefined;
+  for (let y = 0; y < enc.height; y++) for (let x = 0; x < enc.width; x++) {
+    const c = { x, y };
+    if ('#B'.includes(enc.map[y][x]) || taken.some(t => eq(t, c)) || enc.enemies.some(e => eq(e.pos, c))) continue;
+    const d = Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) * 10 + Math.abs(x - p.x) + Math.abs(y - p.y);
+    const bd = best ? Math.max(Math.abs(best.x - p.x), Math.abs(best.y - p.y)) * 10 + Math.abs(best.x - p.x) + Math.abs(best.y - p.y) : Infinity;
+    if (d < bd) best = c;
+  }
+  return best;
 }
 export const hasteFactor = (h: number) => 100 / (100 + (100 * h) / (h + 100));
 
@@ -126,6 +142,7 @@ export class Battle {
       moved: false, actions: 0, usedTier: null, momentumUsed: false, sanctioned: false, turnCount: 0,
       talents, perks: (loadout?.items ?? []).map(i => i.perk).filter((p): p is string => !!p),
     };
+    if (kind === 'paladin') u.statuses.push({ id: 'auraRempart', turns: 999 });
     this.s.units.push(u);
     return u;
   }
@@ -193,11 +210,14 @@ export class Battle {
     if (id === 'assautSauvage' && t('miseAMort')) return { ...d, cost: 4 };
     if (id === 'ronces' && t('roncesEtouffantes')) return { ...d, cd: 4 };
     if (id === 'eclosion' && t('eclosionFertile')) return { ...d, cost: 3 };
+    if (id === 'bouclierLance' && t('bouclierEtourdissant')) return { ...d, cd: 3 };
+    if (id === 'solSacre' && t('solRadieux')) return { ...d, area: (['square3', 'square5', 'square7'] as const)[this.auraRange(u) - 1] };
     return d;
   }
 
   reactionCd(u: Unit, r: ReactionDef): number | undefined {
     if (r.id === 'peauEcorce' && this.tal(u, 'ecorceFer')) return 4;
+    if (r.id === 'sacrifice' && this.tal(u, 'sacrificeAbsolu')) return 5;
     return r.id === 'dissipation' && this.tal(u, 'dissipationAffutee') ? 2 : r.cd;
   }
 
@@ -291,6 +311,11 @@ export class Battle {
         if (u.state === 'alive') this.applyChill(this.unit(z.ownerId) ?? null, u);
       }
       if (z.kind === 'ronces' && u.team === 'enemy' && u.state === 'alive') this.thorns(z, u);
+      if (z.kind === 'sacre' && u.team === 'enemy' && u.state === 'alive') this.hit(this.unit(z.ownerId) ?? null, u, 0, { raw: z.value, noCrit: true, kind: 'sacre' });
+      if (z.kind === 'sacre' && u.team === 'hero' && !u.totem && u.state === 'alive') {
+        const owner = this.unit(z.ownerId);
+        if (owner && this.tal(owner, 'solRadieux')) this.as('solSacre', () => this.heal(owner, u, K.solRadieuxSoin * owner.power));
+      }
     }
     if (u.team === 'hero') for (const z of this.zonesAt(u.pos, 'sanctuaire')) {
       const owner = this.unit(z.ownerId);
@@ -311,6 +336,8 @@ export class Battle {
       if (rg.turns <= 0) this.bloom(u, rg);
     }
     if (u.state !== 'alive' || this.s.outcome !== 'ongoing') return false;
+
+    if (u.kind === 'paladin') this.paladinTurn(u);
 
     // totems du Chaman : une pulsation chacun, puis ils s'usent
     for (const tm of this.totemsOf(u)) {
@@ -846,6 +873,43 @@ export class Battle {
         if (this.tal(u, 'eclosionFertile')) this.bloom(t, rg);
       } break;
       case 'bosquet': for (const a of this.heroes()) if (cells.some(c => eq(c, a.pos))) this.applyRegen(u, a, 0); break;
+      // Paladin
+      case 'marteauBeni': if (t) {
+        const taunted = this.has(t, 'provoque');
+        const judge = this.tal(u, 'jugement');
+        const dealt = this.hit(u, t, K.marteauBeni * (judge && taunted ? 1.5 : 1), { melee: true });
+        if (judge && taunted && t.boss && t.state === 'alive') this.addRupture(u, t, 20);
+        if (dealt > 0) this.heal(u, u, dealt * (judge ? K.marteauSoin / 2 : K.marteauSoin));
+        if (taunted && this.tal(u, 'zeleCombatif')) this.gainResource(u, 1);
+      } break;
+      case 'bouclierLance': if (t) {
+        const at = { ...t.pos };
+        this.hit(u, t, K.bouclierLance);
+        if (t.state === 'alive') {
+          this.taunt(u, t);
+          if (this.tal(u, 'bouclierEtourdissant')) this.interrupt(u, t);
+        }
+        const next = this.alive('enemy').filter(e => e.id !== t.id && dist(e.pos, at) <= 2)
+          .sort((a, b) => Number(this.has(a, 'provoque')) - Number(this.has(b, 'provoque')) || dist(a.pos, at) - dist(b.pos, at))[0];
+        if (next) {
+          this.label(next, 'Rebond');
+          this.hit(u, next, K.bouclierLance * K.bouclierRebond);
+          if (next.state === 'alive') this.taunt(u, next);
+        }
+      } break;
+      case 'solSacre': this.addZone('sacre', cells, 200, Math.round(K.solSacre * P * (this.tal(u, 'solRadieux') ? 0.7 : 1)), u); break;
+      case 'sermentGarde': {
+        const v = K.serment * P * (1 + u.mastery / 100);
+        for (const a of this.alive('hero')) if (!a.totem && this.inAura(u, a)) this.shield(u, a, v, 2);
+      } break;
+      case 'rayonnement': this.addStatus(u, 'rayonnement', 2); break;
+      case 'changerAura': {
+        const ardeur = this.has(u, 'auraArdeur');
+        this.removeStatus(u, ardeur ? 'auraArdeur' : 'auraRempart');
+        this.addStatus(u, ardeur ? 'auraRempart' : 'auraArdeur', 999);
+        u.aiState.ardeur = ardeur ? 0 : 1;
+        this.label(u, ardeur ? 'Aura de rempart' : 'Aura d’ardeur');
+      } break;
       case 'relever': {
         const dn = this.s.units.find(o => o.state === 'downed' && eq(o.pos, target));
         if (dn) {
@@ -889,6 +953,33 @@ export class Battle {
       } break;
       case 'effondrement': for (const h of this.alive('hero')) this.areaHit(u, h, d, K.effondrement); break;
     }
+  }
+
+  // ───────────────────────── Paladin : auras et Zèle ─────────────────────────
+  /** Rayon de l'aura (carré, diagonales comprises) : 2, 1 avec Communion, +1 pendant Rayonnement. */
+  auraRange(p: Unit): number {
+    return (this.tal(p, 'communion') ? 1 : 2) + (this.has(p, 'rayonnement') ? 1 : 0);
+  }
+
+  inAura(p: Unit, a: Unit): boolean { return cheb(p.pos, a.pos) <= this.auraRange(p); }
+
+  /** Effet de l'aura du Paladin le plus fort qui couvre `a` (0 si aucun). */
+  auraOn(a: Unit, kind: 'auraRempart' | 'auraArdeur'): number {
+    if (a.team !== 'hero' || a.totem) return 0;
+    let best = 0;
+    for (const p of this.s.units) {
+      if (p.kind !== 'paladin' || p.state !== 'alive' || !this.has(p, kind) || !this.inAura(p, a)) continue;
+      best = Math.max(best, K.aura * (1 + p.mastery / 100) * (this.has(p, 'rayonnement') ? K.auraRayonnement : 1));
+    }
+    return best;
+  }
+
+  /** Début du tour du Paladin : son aura (perdue s'il est tombé) et le Zèle des alliés qui l'entourent. */
+  private paladinTurn(u: Unit) {
+    if (!this.has(u, 'auraRempart') && !this.has(u, 'auraArdeur')) this.addStatus(u, u.aiState.ardeur ? 'auraArdeur' : 'auraRempart', 999);
+    const cap = this.tal(u, 'communion') ? 3 : this.tal(u, 'zeleCombatif') ? 1 : 2;
+    const n = this.heroes().filter(a => a.id !== u.id && this.inAura(u, a)).length;
+    if (n) this.gainResource(u, Math.min(cap, n));
   }
 
   /** Totems vivants d'un Chaman. */
@@ -1175,6 +1266,16 @@ export class Battle {
       this.emit({ t: 'reaction', unitId: mage.id, reactionId: 'carapace', targetId: target.id });
       this.as('carapace', () => this.shield(mage, target, K.carapace * mage.power * (this.tal(mage, 'carapacePartagee') ? 0.7 : 1)));
     }
+    if (d.telegraphed && !target.totem) {
+      const r = REACTIONS.sacrifice;
+      const pal = this.heroes().find(h => h.armed === r.id && h.id !== target.id && !this.has(h, 'gele') && this.inAura(h, target));
+      if (pal) {
+        pal.armed = null;
+        pal.cooldowns[r.id] = this.reactionCd(pal, r)!;
+        this.emit({ t: 'reaction', unitId: pal.id, reactionId: r.id, targetId: target.id });
+        this.addStatus(target, 'sacrifice', 1, { sourceId: pal.id, value: this.tal(pal, 'sacrificeAbsolu') ? 1 : K.sacrifice });
+      }
+    }
     if (d.telegraphed) {
       const p = this.alive('hero').find(h => h.armed === 'egideReflexe' && dist(h.pos, target.pos) <= REACTIONS.egideReflexe.range && (h.resource?.cur ?? 0) >= 10);
       if (p) {
@@ -1254,12 +1355,15 @@ export class Battle {
       const at = this.status(src, 'attise');
       if (at) d *= 1 + K.attise * (at.stacks ?? 1);
       if (crit) d *= 1.5 + src.crit / 100;
+      d *= 1 + this.auraOn(src, 'auraArdeur');
     }
     if (this.has(tgt, 'vulnerable')) d *= 1.5;
     const ec = this.status(tgt, 'ecorce');
     if (ec) d *= 1 - (ec.value ?? K.ecorce);
     if (this.has(tgt, 'rempart')) d *= this.tal(tgt, 'rempartVengeur') ? 0.7 : 0.5;
+    if (this.has(tgt, 'rayonnement')) d *= 1 - K.rayonnementReduc;
     if (tgt.team === 'hero') {
+      d *= 1 - this.auraOn(tgt, 'auraRempart');
       const sanct = Math.max(0, ...this.zonesAt(tgt.pos, 'sanctuaire').map(z => z.value));
       d *= 1 - sanct;
       if (!tgt.totem && this.s.units.some(o => o.kind === 'totemSoin' && o.state === 'alive' && cheb(o.pos, tgt.pos) <= 1 && this.tal(this.unit(o.ownerId), 'totemPierre'))) d *= 1 - K.pierre;
@@ -1277,6 +1381,19 @@ export class Battle {
     if (guard && guard.state === 'alive' && src && src.team !== tgt.team) {
       this.emit({ t: 'reaction', unitId: guard.id, reactionId: 'garde', targetId: tgt.id });
       tgt = guard;
+    }
+    // Sacrifice : le Paladin encaisse une part du coup annoncé
+    const sac = src && src.team !== tgt.team ? this.status(tgt, 'sacrifice') : undefined;
+    if (sac) {
+      this.removeStatus(tgt, 'sacrifice');
+      const pal = this.unit(sac.sourceId);
+      const share = sac.value ?? K.sacrifice;
+      if (pal && pal.state === 'alive' && pal.id !== tgt.id) {
+        this.as('sacrifice', () => this.hit(src, pal, coef * share, { ...o, raw: o.raw !== undefined ? o.raw * share : undefined }));
+        if (share >= 1) return 0;
+        coef *= 1 - share;
+        if (o.raw !== undefined) o = { ...o, raw: o.raw * (1 - share) };
+      }
     }
     // Fauve gardien : le Fauve au contact encaisse la moitié des dégâts de l'allié qu'il garde
     const veil = src && src.team !== tgt.team ? this.status(tgt, 'veille') : undefined;
@@ -1473,7 +1590,7 @@ export class Battle {
 
   heal(src: Unit, tgt: Unit, amount: number) {
     if (tgt.state !== 'alive') return;
-    const a = Math.min(tgt.maxHp - tgt.hp, Math.round(amount * (1 + src.versa / 200)));
+    const a = Math.min(tgt.maxHp - tgt.hp, Math.round(amount * (1 + src.versa / 200) * (1 + this.auraOn(src, 'auraArdeur'))));
     tgt.hp += a;
     this.emit({ t: 'heal', sourceId: src.id, targetId: tgt.id, amount: a, hp: tgt.hp, ab: this.cause ?? undefined });
   }
