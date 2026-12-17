@@ -330,12 +330,14 @@ export class BattleScene extends Phaser.Scene {
     for (const u of this.b.s.units) {
       if (u.kind !== 'paladin' || u.state !== 'alive') continue;
       const r = this.b.auraRange(u);
-      const col = this.b.has(u, 'auraArdeur') ? 0xf472b6 : 0xfcd34d;
+      const col = u.aiState.ardeur ? 0xf472b6 : 0xfcd34d;
       const x0 = Math.max(0, u.pos.x - r), y0 = Math.max(0, u.pos.y - r);
       const x1 = Math.min(this.b.s.width - 1, u.pos.x + r), y1 = Math.min(this.b.s.height - 1, u.pos.y + r);
       const x = this.ox + x0 * T, y = this.oy + y0 * T, w = (x1 - x0 + 1) * T, h = (y1 - y0 + 1) * T;
       this.auraG.fillStyle(col, this.b.has(u, 'rayonnement') ? 0.1 : 0.05).fillRect(x, y, w, h);
       this.auraG.lineStyle(2, col, 0.6).strokeRect(x + 1, y + 1, w - 2, h - 2);
+      // Étendard de l'aube : l'ancienne aura, encore active, en liseré intérieur
+      if (u.aiState.auraPassee) this.auraG.lineStyle(2, u.aiState.auraPassee === 1 ? 0xf472b6 : 0xfcd34d, 0.6).strokeRect(x + 4, y + 4, w - 8, h - 8);
     }
   }
 

@@ -145,7 +145,7 @@ function pickAura(b: Battle, u: Unit): BattleEvent[] {
   const health = hs.reduce((a, h) => a + h.hp / h.maxHp, 0) / Math.max(1, hs.length);
   const heavy = b.alive('enemy').some(e => e.intent?.heavy || e.cast || e.boss);
   const want = health > 0.75 && !heavy ? 'auraArdeur' : 'auraRempart';
-  return b.has(u, want) ? [] : b.useAbility('changerAura', u.pos);
+  return (want === 'auraArdeur') === !!u.aiState.ardeur ? [] : b.useAbility('changerAura', u.pos);
 }
 
 /** Valeur d'un piège : sur le chemin d'un ennemi qui marche vers un héros. */

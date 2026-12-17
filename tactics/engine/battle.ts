@@ -904,8 +904,10 @@ export class Battle {
       } break;
       case 'rayonnement': this.addStatus(u, 'rayonnement', 2); break;
       case 'changerAura': {
-        const ardeur = this.has(u, 'auraArdeur');
-        this.removeStatus(u, ardeur ? 'auraArdeur' : 'auraRempart');
+        const ardeur = !!u.aiState.ardeur;
+        // Étendard de l'aube : l'ancienne aura reste active jusqu'au début de son prochain tour
+        if (this.perk(u, 'etendardAube')) u.aiState.auraPassee = ardeur ? 1 : 2;
+        else this.removeStatus(u, ardeur ? 'auraArdeur' : 'auraRempart');
         this.addStatus(u, ardeur ? 'auraRempart' : 'auraArdeur', 999);
         u.aiState.ardeur = ardeur ? 0 : 1;
         this.label(u, ardeur ? 'Aura de rempart' : 'Aura d’ardeur');
@@ -976,6 +978,10 @@ export class Battle {
 
   /** Début du tour du Paladin : son aura (perdue s'il est tombé) et le Zèle des alliés qui l'entourent. */
   private paladinTurn(u: Unit) {
+    if (u.aiState.auraPassee) {
+      this.removeStatus(u, u.aiState.auraPassee === 1 ? 'auraArdeur' : 'auraRempart');
+      u.aiState.auraPassee = 0;
+    }
     if (!this.has(u, 'auraRempart') && !this.has(u, 'auraArdeur')) this.addStatus(u, u.aiState.ardeur ? 'auraArdeur' : 'auraRempart', 999);
     const cap = this.tal(u, 'communion') ? 3 : this.tal(u, 'zeleCombatif') ? 1 : 2;
     const n = this.heroes().filter(a => a.id !== u.id && this.inAura(u, a)).length;

@@ -44,6 +44,7 @@ export const PERKS: Record<string, PerkDef> = {
   coeurHiver: { id: 'coeurHiver', name: 'Cœur de l’hiver', slot: 'arme', cls: 'mage', ability: 'trait', legendary: true, desc: 'Trait de givre rebondit sur un 2ᵉ ennemi à 3 cases (60 % des dégâts, Ralenti).' },
   crocMeute: { id: 'crocMeute', name: 'Croc de la meute', slot: 'arme', cls: 'chasseur', ability: 'assautSauvage', legendary: true, desc: 'Assaut sauvage fait aussi mordre le Fauve : il bondit au contact de la cible, où qu’il soit.' },
   conqueAbysses: { id: 'conqueAbysses', name: 'Conque des abysses', slot: 'bijou', cls: 'chaman', ability: 'reflux', legendary: true, desc: 'Reflux ne détruit plus le totem : il pulse et sa durée repart à zéro.' },
+  etendardAube: { id: 'etendardAube', name: 'Étendard de l’aube', slot: 'bijou', cls: 'paladin', ability: 'changerAura', legendary: true, desc: 'Quand vous changez d’aura, l’ancienne reste active jusqu’au début de votre prochain tour : Rempart et Ardeur jouent ensemble.' },
   graineEpine: { id: 'graineEpine', name: 'Graine d’épine', slot: 'arme', cls: 'druide', ability: 'bourgeon', legendary: true, desc: 'Quand une de vos Régénérations fleurit, les ennemis adjacents à l’allié sont Ralentis (Gelés s’ils l’étaient déjà).' },
 };
 

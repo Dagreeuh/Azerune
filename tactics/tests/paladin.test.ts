@@ -146,6 +146,24 @@ describe('Paladin Gardien', () => {
     }
   });
 
+  it('Étendard de l’aube : l’ancienne aura reste active jusqu’au début du prochain tour du Paladin', () => {
+    const b = arena({ paladin: { x: 4, y: 4 }, pretre: { x: 5, y: 5 }, voleur: { x: 4, y: 7 }, mage: { x: 2, y: 4 } }, [{ kind: 'brute', pos: { x: 9, y: 9 } }]);
+    const p = b.unit('paladin')!, pr = b.unit('pretre')!;
+    p.perks.push('etendardAube');
+    use(b, 'paladin', 'changerAura', p.pos);
+    expect(b.has(p, 'auraArdeur') && b.has(p, 'auraRempart')).toBe(true);
+    expect(b.auraOn(pr, 'auraRempart')).toBeGreaterThan(0);
+    expect(b.auraOn(pr, 'auraArdeur')).toBeGreaterThan(0);
+    startTurn(b, 'paladin');
+    expect(b.has(p, 'auraArdeur')).toBe(true);
+    expect(b.has(p, 'auraRempart')).toBe(false);
+    p.cooldowns.changerAura = 0;
+    use(b, 'paladin', 'changerAura', p.pos);
+    startTurn(b, 'paladin');
+    expect(b.has(p, 'auraRempart')).toBe(true);
+    expect(b.has(p, 'auraArdeur')).toBe(false);
+  });
+
   it('Coup de pommeau interrompt au contact', () => {
     const b = arena({ paladin: { x: 4, y: 4 } }, [{ kind: 'pyromancien', pos: { x: 5, y: 4 } }]);
     act(b, 'paladin');
