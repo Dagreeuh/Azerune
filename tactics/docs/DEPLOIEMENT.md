@@ -11,10 +11,54 @@ Le jeu et son API tournent sur une seule VM avec Docker Compose :
 
 Seul Caddy est exposé (ports 80 et 443). La base et l'API ne sont joignables que par le réseau interne de Compose.
 
+## 0. Créer et vérifier la VM (Proxmox)
+
+### Créer la VM
+
+1. **Image Ubuntu.** Dans Proxmox : nœud → stockage `local` → **ISO Images** → **Download from URL**. Collez le lien de l'ISO « Server install image » d'Ubuntu **24.04 LTS** (page `releases.ubuntu.com/24.04`), puis **Query URL** → **Download**.
+2. **Create VM** (bouton en haut à droite) :
+   - *General* : nom `jeu` ;
+   - *OS* : l'ISO téléchargée ;
+   - *System* : valeurs par défaut, cochez **Qemu Agent** ;
+   - *Disks* : **20 Go**, bus SCSI (cochez *Discard* si le stockage est sur SSD) ;
+   - *CPU* : **2 cœurs**, type `host` ;
+   - *Memory* : **2048 Mo** ;
+   - *Network* : le pont (`vmbr…`) et, s'il y en a un, le **tag VLAN de la DMZ** donnés par le service informatique ; modèle VirtIO.
+3. **Start**, puis **Console** : installez Ubuntu avec les choix par défaut, sauf :
+   - réseau : une **adresse IPv4 fixe** (Edit IPv4 → Manual), c'est vers elle que le pare-feu redirigera 80 et 443 ;
+   - cochez **Install OpenSSH server** ;
+   - dans « Featured server snaps », **ne cochez pas Docker** (on installe le paquet Ubuntu, plus simple à maintenir).
+4. Après le redémarrage, connectez-vous en SSH depuis votre PC (`ssh utilisateur@ip-de-la-vm`) et installez le nécessaire :
+
+```bash
+sudo apt update && sudo apt full-upgrade -y
+sudo apt install -y qemu-guest-agent docker.io docker-compose-v2 git
+sudo systemctl enable --now qemu-guest-agent docker
+sudo usermod -aG docker $USER    # docker sans sudo, après reconnexion
+```
+
+Les mises à jour de sécurité d'Ubuntu s'installent ensuite toutes seules (`unattended-upgrades`, actif par défaut).
+
+### Vérifier qu'elle convient
+
+Le script `deploy/diagnostic.sh` vérifie, sans rien modifier : la machine, Docker, les accès sortants (GitHub, Docker Hub, npm, Let's Encrypt), l'adresse publique, le sous-domaine et l'ouverture des ports 80 et 443 depuis Internet.
+
+1. Sur GitHub, ouvrez `tactics/deploy/diagnostic.sh`, bouton **Raw**, copiez tout.
+2. Sur la VM : `nano diagnostic.sh`, collez, enregistrez (Ctrl+O, Entrée, Ctrl+X).
+3. Lancez-le avec votre sous-domaine (même s'il n'est pas encore créé) :
+
+```bash
+sudo bash diagnostic.sh jeu.mondomaine.fr
+```
+
+Le test des ports demande votre accord : il ouvre 80 et 443 quelques secondes et fait appeler la VM par `check-host.net` depuis 3 pays. Il propose ensuite un test manuel : ouvrir `http://adresse-publique/` depuis un téléphone en 4G. Ajoutez `--hors-ligne` pour sauter ce test.
+
+Chaque ligne est marquée **OK**, **ATTENTION** ou **BLOQUANT**, avec la correction à faire. Relancez après chaque correction ; quand le bilan indique « Rien de bloquant », passez à l'installation.
+
 ## 1. Prérequis
 
 - Une VM Linux (2 vCPU, 2 Go de RAM et 10 Go de disque suffisent largement pour un groupe d'amis).
-- Docker Engine et le plugin Compose (`docker compose version`).
+- Docker Engine et le plugin Compose (`docker compose version`), voir la section 0.
 - Un **sous-domaine** (ex. `jeu.exemple.fr`) dont l'enregistrement DNS `A` (et `AAAA` en IPv6) pointe vers l'**IP publique** de la VM.
 - Les ports **80 et 443** ouverts depuis Internet vers la VM : 80 sert à obtenir le certificat Let's Encrypt et à rediriger vers HTTPS.
 - **Au travail** : demandez l'accord du service informatique avant d'exposer la VM. Le mieux est de la placer dans une **DMZ isolée du réseau interne**, sans accès au reste du SI. Le serveur n'a besoin d'aucun accès sortant, sauf vers Let's Encrypt et Docker Hub pour l'installation et les mises à jour.
